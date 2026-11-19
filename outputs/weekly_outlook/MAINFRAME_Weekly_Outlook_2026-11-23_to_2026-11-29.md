@@ -6,19 +6,16 @@
 
 ## A. Macro Environment
 
-The week's macro weight sits in 3 high-relevance releases: US Core PCE (20:30 WIB, WED 25 NOV); US GDP Q3 (20:30 WIB, WED 25 NOV); Fed Beige Book (02:00 WIB, THU 26 NOV).
+_4 groups this week · 3 high-relevance · 8 of 10 without consensus_
 
-Inflation coverage is US Core PCE, US PCE, covering both the headline and core PCE measures. Core services is the slower-moving half of that pair, so the core print usually moves the rate path more than the headline does.
+| Group | Releases | Read |
+| --- | --- | --- |
+| Inflation | US Core PCE · US PCE | Core is the slower-moving half; the core print moves the rate path more |
+| Labour | Jobless Claims | Thinner holiday book widens the reaction to the same surprise |
+| Growth | EA Composite PMI · EA Mfg. PMI · US GDP Q3 · Durable Goods | 2nd estimate: the composition revision carries the news |
+| Policy | Fed Beige Book | Qualitative — moves December FOMC expectations, not the rate |
 
-Labour data (Jobless Claims) arrives in a holiday-shortened week; thinner positioning means the same surprise can produce a wider tape reaction than in a full session.
-
-Activity releases (EA Composite PMI, EA Mfg. PMI, US GDP Q3, Durable Goods) cover the growth side; on a second estimate the revision to the composition carries more information than the headline number.
-
-Policy communication is qualitative this week (no rate decision), so it moves expectations for the 9 December FOMC rather than the policy rate itself.
-
-8 of the week's 10 releases have no published consensus (EA Mfg. PMI, CB Confidence, US Core PCE, Jobless Claims, US PCE, Durable Goods, New Home Sales, Fed Beige Book), so they are treated as surprise-driven rather than measured against a published bar.
-
-USD and front-end Treasury yields remain the operative transmission channel into crypto; a rate-expectations shift matters more for BTC than the raw growth numbers.
+USD and front-end Treasury yields are the transmission channel: a rate-expectations shift matters more for BTC than the raw growth numbers.
 
 ## B. Cryptocurrency Supply Events
 

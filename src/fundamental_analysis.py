@@ -482,6 +482,12 @@ def analyze_unlock_events(unlocks: list[UnlockEvent]) -> list[UnlockAnalysis]:
 @dataclass
 class WeeklyOutlook:
     week_label: str
+    #: Section A as (group, releases, read) rows. A table because the four
+    #: groups are meant to be compared, and a paragraph cannot be scanned for a
+    #: comparison — you have to hold all seven sentences in your head at once.
+    macro_groups: list[tuple[str, str, str]]
+    #: The one sentence that is genuinely a conclusion, so it stays prose.
+    macro_channel: str
     macro_environment: str
     supply_events: str
     btc_bias: str
@@ -492,6 +498,9 @@ class WeeklyOutlook:
     risk_regime: str
     risk_reason: str
     caveat: str
+    #: Compact weight line, e.g. "3 high-relevance · 8 of 10 without consensus".
+    #: Trailing because it has a default, and every other field is required.
+    macro_weight: str = ""
 
     def to_markdown(self, week_display: str) -> str:
         def _prose(text: str) -> list[str]:
@@ -557,7 +566,23 @@ class WeeklyOutlook:
         # Each paragraph in `macro_environment` is already a self-contained
         # statement; rendering them as separate paragraphs is all that is needed
         # to break the wall. Blank line per statement, no reflow into one block.
-        body += _prose(str(self.macro_environment))
+        groups = self.macro_groups or []
+        if groups:
+            # A one-line lead-in: what the table covers and how much weight sits
+            # in it. These numbers used to be buried at the start of the
+            # paragraph, which nobody finished reading.
+            n_groups = len(groups)
+            head = f"{n_groups} {'group' if n_groups == 1 else 'groups'} this week"
+            if self.macro_weight:
+                head += f" · {self.macro_weight}"
+            body += [f"_{head}_", ""]
+            body += ["| Group | Releases | Read |", "| --- | --- | --- |"]
+            body += [f"| {g} | {r} | {read} |" for g, r, read in groups]
+            body += [""]
+        else:
+            body += _prose(str(self.macro_environment))
+        if self.macro_channel:
+            body += [str(self.macro_channel).strip(), ""]
 
         body += ["## B. Cryptocurrency Supply Events", ""]
         body += _prose(str(self.supply_events))
@@ -645,6 +670,50 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
     activity = [a for a in macro_analyses if a.klass == "ACTIVITY"]
     policy = [a for a in macro_analyses if a.klass == "POLICY"]
 
+    # Section A is built as rows, not sentences. Each row is one macro group:
+    # what it covers, and the one thing that changes how its prints should be
+    # read. The previous version wrote the same content as seven paragraphs,
+    # which reads as a wall and prevents the comparison the section exists for.
+    macro_groups: list[tuple[str, str, str]] = []
+    if inflation:
+        macro_groups.append((
+            "Inflation",
+            " · ".join(a.event.short_name for a in inflation),
+            "Core is the slower-moving half; the core print moves the rate path more",
+        ))
+    if employment:
+        macro_groups.append((
+            "Labour",
+            " · ".join(a.event.short_name for a in employment),
+            "Thinner holiday book widens the reaction to the same surprise",
+        ))
+    if activity:
+        macro_groups.append((
+            "Growth",
+            " · ".join(a.event.short_name for a in activity),
+            "2nd estimate: the composition revision carries the news",
+        ))
+    if policy:
+        macro_groups.append((
+            "Policy",
+            " · ".join(a.event.short_name for a in policy),
+            "Qualitative — moves December FOMC expectations, not the rate",
+        ))
+
+    # The transmission sentence is the only genuine conclusion in section A, so
+    # it stays prose rather than becoming a cell nobody reads.
+    macro_channel = (
+        "USD and front-end Treasury yields are the transmission channel: a "
+        "rate-expectations shift matters more for BTC than the raw growth numbers."
+    )
+
+    weight_parts: list[str] = []
+    if highs:
+        weight_parts.append(f"{len(highs)} high-relevance")
+    if no_consensus:
+        weight_parts.append(f"{len(no_consensus)} of {len(macro_analyses)} without consensus")
+    macro_weight = " · ".join(weight_parts)
+
     macro_bits: list[str] = []
     if highs:
         listed = "; ".join(f"{a.event.short_name} ({a.event.time_wib} WIB, {day_name(a.event.date_wib)})"
@@ -652,35 +721,6 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
         macro_bits.append(
             f"The week's macro weight sits in {len(highs)} high-relevance "
             f"{'release' if len(highs) == 1 else 'releases'}: {listed}.")
-    else:
-        macro_bits.append("No high-relevance macro releases fall inside this reporting week.")
-
-    if inflation:
-        macro_bits.append(
-            f"Inflation coverage is {', '.join(a.event.short_name for a in inflation)}, covering both the "
-            f"headline and core PCE measures. Core services is the slower-moving half of that pair, so the "
-            f"core print usually moves the rate path more than the headline does.")
-    if employment:
-        macro_bits.append(
-            f"Labour data ({', '.join(a.event.short_name for a in employment)}) arrives in a holiday-shortened "
-            f"week; thinner positioning means the same surprise can produce a wider tape reaction than in a "
-            f"full session.")
-    if activity:
-        macro_bits.append(
-            f"Activity releases ({', '.join(a.event.short_name for a in activity)}) cover the growth side; on a "
-            f"second estimate the revision to the composition carries more information than the headline number.")
-    if policy:
-        macro_bits.append(
-            "Policy communication is qualitative this week (no rate decision), so it moves expectations for the "
-            "9 December FOMC rather than the policy rate itself.")
-    if no_consensus:
-        macro_bits.append(
-            f"{len(no_consensus)} of the week's {len(macro_analyses)} releases have no published consensus "
-            f"({', '.join(a.event.short_name for a in no_consensus)}), so they are treated as surprise-driven "
-            f"rather than measured against a published bar.")
-    macro_bits.append(
-        "USD and front-end Treasury yields remain the operative transmission channel into crypto; a "
-        "rate-expectations shift matters more for BTC than the raw growth numbers.")
 
     # ---- B. supply -----------------------------------------------------
     supply_bits: list[str] = []
@@ -810,6 +850,9 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
         # One statement per line, not one blob: the renderer puts a blank line
         # between them, which is the whole difference between a paragraph and a
         # wall. Joining with " " here silently undid that.
+        macro_groups=macro_groups,
+        macro_channel=macro_channel,
+        macro_weight=macro_weight,
         macro_environment="\n".join(macro_bits),
         supply_events="\n".join(supply_bits),
         btc_bias=btc_bias,
