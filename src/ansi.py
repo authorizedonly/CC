@@ -30,24 +30,40 @@ ESC = "\x1b["
 RESET = "\x1b[0m"
 
 # -- roles ------------------------------------------------------------------
-# Muted chrome: times, labels, secondary values. Bright enough to read on both
-# Discord light and dark themes, which is why 37 (light grey) rather than 30.
-DIM = "\x1b[0;37m"
-FAINT = "\x1b[0;37m"
-BOLD = "\x1b[1;37m"
-UNDER = "\x1b[4;37m"
+# Chrome with no colour of its own. This is the important design decision in
+# this module: the muted roles do NOT set a foreground colour, so the text
+# inherits whatever the reader's theme uses for body text. That is the only way
+# a single message can be readable on both Discord themes.
+#
+# The old values were ESC[0;37m (light grey) and ESC[1;37m (white). Both are
+# lethal on a light background: white on white is 1.0:1, and 37 on white is
+# 1.62:1. A muted style that sets no colour cannot be invisible anywhere.
+DIM = "\x1b[2m"          # faint — relies on the theme's own text colour
+FAINT = "\x1b[2m"
+BOLD = "\x1b[1m"         # bold  — likewise no colour
+UNDER = "\x1b[4m"
 
 # -- categories -------------------------------------------------------------
-# One hue per macro group, chosen to stay distinguishable on a dark background
-# and to avoid implying direction: green is "activity", not "good".
+# Only two ANSI colours clear 3:1 against BOTH #ffffff and #313338:
+#
+#     ESC[31m red   -> 3.47:1 on white, 3.64:1 on dark
+#     ESC[34m blue  -> 3.12:1 on white, 4.05:1 on dark
+#
+# Every other ANSI hue fails one of the two backgrounds (yellow is 1.63:1 on
+# white; green, cyan and grey are no better), and no single colour can satisfy
+# 4.5:1 on both — the required luminance ranges do not even overlap. So the
+# remaining groups get NO escape at all and inherit the theme's text colour.
+# That is strictly better than assigning them a safe-looking grey, because grey
+# is only safe on one theme and default text is safe on both.
 CATEGORY_COLOR: dict[str, str] = {
-    "INFLATION": "\x1b[1;31m",    # red    — prices
-    "EMPLOYMENT": "\x1b[1;33m",   # yellow — labour
-    "ACTIVITY": "\x1b[1;32m",     # green  — growth
-    "POLICY": "\x1b[1;35m",       # magenta— Fed
-    "HOUSING": "\x1b[1;34m",      # blue   — rates sensitivity
-    "SENTIMENT": "\x1b[0;36m",    # cyan   — surveys
-    "OTHER": "\x1b[0;37m",
+    "INFLATION": "\x1b[0;31m",   # red  — prices
+    "HOUSING": "\x1b[0;34m",     # blue — rates sensitivity
+    # No escape: theme decides. See the note above.
+    "EMPLOYMENT": "",
+    "ACTIVITY": "",
+    "POLICY": "",
+    "SENTIMENT": "",
+    "OTHER": "",
 }
 
 #: Short label printed on the card so the colour has a word attached, for
@@ -69,14 +85,17 @@ CATEGORY_LABEL: dict[str, str] = {
 # and only for the two tiers that warrant a second look; everything else stays
 # default, which also makes the exceptional rows stand out more, not less.
 TIER_COLOR: dict[str, str] = {
-    "Extreme": "\x1b[1;31m",   # bold red
+    # Bold red would be BRIGHT red on Discord, which is 2.44:1 on white. The
+    # tier is still marked, just with the normal red and bold on top of it.
+    "Extreme": "\x1b[0;31m",
     "High": "\x1b[0;31m",      # red
     "Moderate": "",             # default colour
     "Low": "",                  # default colour
-    "Not computable": "\x1b[0;37m",
+    "Not computable": "",       # was grey, which disappears on a light theme
 }
 
-UNLOCK_ACCENT = "\x1b[1;36m"
+#: Cyan fails on white (2.0:1), so the unlock accent uses the theme-safe red.
+UNLOCK_ACCENT = "\x1b[0;31m"
 
 
 def paint(text: str, color: str) -> str:

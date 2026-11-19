@@ -46,7 +46,7 @@ def main() -> int:
     from src.text_report import (chunk_for_discord, discord_payload_size,
                                  split_schedule_for_discord)
     from src.timezone_handler import resolve_week
-    from tools.preview_discord import render
+    from tools.preview_discord import render, render_light
 
     cfg = Config.load()
     week = resolve_week(args.week)
@@ -85,6 +85,13 @@ def main() -> int:
     checks.append(("schedule card", f"{len(chunks)} messages · "
                                     f"largest {worst} bytes · {'OK' if worst <= 1900 else 'OVER'}"))
 
+    # The same payload on the light theme. A colour that fails there fails for
+    # every reader on a light client, and no assertion in the test suite would
+    # notice, because the payload is byte-identical either way.
+    made += render_light(chunks[:2], "MAINFRAME · LIGHT THEME CHECK",
+                         out_dir / f"discord_light_check_{stamp}.png",
+                         "the same payload, drawn on Discord's light theme")
+
     if args.all:
         made += render(chunk_for_discord("**MAINFRAME | FUNDAMENTAL ANALYSIS**\n"
                                         + outputs["analysis"], 1900),
@@ -105,7 +112,15 @@ def main() -> int:
         "| --- | --- |",
     ]
     index += [f"| {name} | {detail} |" for name, detail in checks]
-    index += ["", "## Files", ""]
+    index += [
+        "",
+        "`discord_light_check_*` is the same message on Discord's light theme. It "
+        "exists because colour contrast is theme-dependent: a hue that reads well "
+        "on dark can vanish on white, and the payload is byte-identical either way.",
+        "",
+        "## Files",
+        "",
+    ]
     for p in sorted(made):
         index.append(f"- `{p.name}` — {p.stat().st_size // 1024} KB")
     index += [

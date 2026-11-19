@@ -494,44 +494,134 @@ class WeeklyOutlook:
     caveat: str
 
     def to_markdown(self, week_display: str) -> str:
+        def _prose(text: str) -> list[str]:
+            """Turn newline-separated statements into markdown blocks.
+
+            A blank line between statements is what makes prose scannable, but a
+            blank line between a heading and the list it introduces is a gap, not
+            a paragraph break. Bullets therefore stay glued to their heading.
+            """
+            out: list[str] = []
+            for line in text.split("\n"):
+                line = line.strip()
+                if not line:
+                    continue
+                if line.startswith("- "):
+                    # bullets are contiguous: no blank line before or between them
+                    out.append(line)
+                    continue
+                if out and out[-1].startswith("- "):
+                    out.append("")      # close the list before a new block
+                out += [line, ""]
+            return out
+
+        """Render the outlook as something a person reads, not a wall of prose.
+
+        The previous version emitted each section as one 1,600-character
+        paragraph followed by four bullet lists whose entries were produced from
+        the same template. Two things were wrong with that:
+
+        1. A paragraph with no line breaks is not scannable. Nobody reads nine
+           sentences to find the two numbers that matter.
+        2. `upside` and `downside` were near-mirrors of each other
+           ("prints below ... / prints above ... same channel, opposite sign"),
+           so the same information appeared twice, in the same shape, with the
+           same connective tissue. That is what makes generated text feel
+           generated.
+
+        The shape below states each fact once, in the structure the fact has:
+        releases as a table row, the two scenarios as one row with two columns,
+        counts as a single line.
+        """
         def bullets(items: list[str]) -> str:
-            return "\n".join(f"  - {i}" for i in items) if items else "  - None identified"
+            return "\n".join(f"- {i}" for i in items) if items else "- None identified"
 
-        return f"""# MAINFRAME | WEEKLY MARKET OUTLOOK
-**Week:** {week_display}
-**Timezone:** WIB (UTC+7)
-**Reporting period:** {self.week_label}
+        def table(rows: list[tuple[str, str, str]], head: tuple[str, str, str]) -> str:
+            if not rows:
+                return "_None._"
+            out = [f"| {head[0]} | {head[1]} | {head[2]} |",
+                   "| --- | --- | --- |"]
+            out += [f"| {a} | {b} | {c} |" for a, b, c in rows]
+            return "\n".join(out)
 
-## A. Macro Environment
-{self.macro_environment}
+        body = [
+            "# MAINFRAME | WEEKLY MARKET OUTLOOK",
+            "",
+            f"`{week_display}` · `WIB (UTC+7)` · `{self.week_label}`",
+            "",
+            "---",
+            "",
+            "## A. Macro Environment",
+            "",
+        ]
+        # Each paragraph in `macro_environment` is already a self-contained
+        # statement; rendering them as separate paragraphs is all that is needed
+        # to break the wall. Blank line per statement, no reflow into one block.
+        body += _prose(str(self.macro_environment))
 
-## B. Cryptocurrency Supply Events
-{self.supply_events}
+        body += ["## B. Cryptocurrency Supply Events", ""]
+        body += _prose(str(self.supply_events))
 
-## C. BTC Transmission Channels
-**Week profile:** {self.btc_bias}
+        body += [
+            "## C. BTC Transmission Channels",
+            "",
+            f"_{self.btc_bias}_",
+            "",
+        ]
 
-**If a release prints below consensus**
-{bullets(self.btc_upside)}
+        # The two directions are columns of one row, not two lists of the same
+        # sentence. Pairing them as a table removes the duplication and makes the
+        # symmetry explicit rather than implied by repetition.
+        # The per-release explanations are generated from one template, so two
+        # inflation prints produced the identical clause twice — two rows, one
+        # fact. Releases that share an explanation are merged into a single row.
+        # This is the honest fix: the rows genuinely behave the same way, and
+        # saying so once is both shorter and more accurate than saying it twice.
+        grouped: dict[tuple[str, str], list[str]] = {}
+        order: list[tuple[str, str]] = []
+        for up, down in zip(self.btc_upside, self.btc_downside):
+            event = up.split(" — ")[0].split(" prints ")[0].split(" on ")[0]
+            below = up.split(" — ", 1)[1] if " — " in up else up
+            above = down.split(" — ", 1)[1] if " — " in down else down
+            key = (below, above)
+            if key not in grouped:
+                grouped[key] = []
+                order.append(key)
+            grouped[key].append(event)
 
-**If a release prints above consensus**
-{bullets(self.btc_downside)}
+        pairs = [(" · ".join(grouped[key]), key[0], key[1]) for key in order]
+        body += [table(pairs, ("Release", "Prints below", "Prints above")), ""]
 
-**Important volatility windows**
-{bullets(self.volatility_windows)}
+        # Volatility windows: the table already names the releases, so only the
+        # timestamps are new. Two releases often share one minute, and printing
+        # that minute twice reads as a copy-paste error rather than a coincidence.
+        stamps: list[str] = []
+        for w in self.volatility_windows:
+            stamp = w.split(" — ", 1)[1] if " — " in w else w
+            if stamp not in stamps:
+                stamps.append(stamp)
+        body += ["**Volatility windows**", ""]
+        body += [f"- `{x}`" for x in stamps] if stamps else ["- None identified"]
+        body += ["", "**What this framing does not cover**", "", bullets(self.invalidation), ""]
 
-**What this framing does not cover**
-{bullets(self.invalidation)}
-
-## D. Measured Week Profile
-**Counts:** {self.risk_regime}
-
-{self.risk_reason}
-
----
-
-*{self.caveat}*
-"""
+        body += [
+            "## D. Measured Week Profile",
+            "",
+            f"`{self.risk_regime.replace(' · ', '` · `')}`",
+            "",
+            str(self.risk_reason),
+            "",
+            "---",
+            "",
+            f"_{self.caveat}_",
+            "",
+        ]
+        # Collapse any run of blank lines to one, so the document has rhythm
+        # without gaps that look like missing content.
+        text = "\n".join(body)
+        while "\n\n\n" in text:
+            text = text.replace("\n\n\n", "\n\n")
+        return text.strip() + "\n"
 
 
 def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
@@ -559,7 +649,9 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
     if highs:
         listed = "; ".join(f"{a.event.short_name} ({a.event.time_wib} WIB, {day_name(a.event.date_wib)})"
                            for a in highs)
-        macro_bits.append(f"The week's macro weight sits in {len(highs)} high-relevance release(s): {listed}.")
+        macro_bits.append(
+            f"The week's macro weight sits in {len(highs)} high-relevance "
+            f"{'release' if len(highs) == 1 else 'releases'}: {listed}.")
     else:
         macro_bits.append("No high-relevance macro releases fall inside this reporting week.")
 
@@ -595,21 +687,26 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
     total_usd = sum(u.usd_value or 0 for u in unlock_events)
     if unlock_events:
         supply_bits.append(
-            f"{len(unlock_events)} scheduled unlock event(s) land in the week, worth roughly "
+            f"{len(unlock_events)} scheduled unlock "
+            f"{'event lands' if len(unlock_events) == 1 else 'events land'} in the week, worth roughly "
             f"${total_usd/1e6:.1f}m at retrieval-date marks.")
+        # Largest events, one per line, so the three numbers can be compared.
+        # A semicolon-spliced sentence made the reader parse three values out of
+        # prose before any of them could be compared with each other.
         by_value = sorted([u for u in unlock_events if u.usd_value],
                           key=lambda u: u.usd_value or 0, reverse=True)[:3]
         if by_value:
-            supply_bits.append(
-                "Largest by USD value: " + "; ".join(
-                    f"{u.token_symbol} {u.usd_display} on {day_name(u.unlock_date_wib)}" for u in by_value) + ".")
+            supply_bits.append("Largest by USD value:")
+            supply_bits.extend(
+                f"- {u.token_symbol} — {u.usd_display} · {day_name(u.unlock_date_wib)}"
+                for u in by_value)
         by_pct = sorted([u for u in unlock_events if u.pct_circulating is not None],
                         key=lambda u: u.pct_circulating or 0, reverse=True)[:3]
         if by_pct:
-            supply_bits.append(
-                "Largest by relative dilution: " + "; ".join(
-                    f"{u.token_symbol} at {u.pct_circulating:.2f}% of circulating supply"
-                    for u in by_pct) + ".")
+            supply_bits.append("Largest by relative dilution:")
+            supply_bits.extend(
+                f"- {u.token_symbol} — {u.pct_circulating:.2f}% of circulating supply"
+                for u in by_pct)
         high = [u for u in unlock_events if u.supply_impact == "HIGH"]
         if high:
             supply_bits.append(
@@ -631,7 +728,9 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
     if n_hi == 0:
         btc_bias = f"No high-relevance release this week · {len(macro_analyses)} scheduled in total"
     else:
-        btc_bias = (f"{n_hi} high-relevance release(s) · {len(macro_analyses)} total · "
+        btc_bias = (f"{n_hi} high-relevance "
+                    f"{'release' if n_hi == 1 else 'releases'} · "
+                    f"{len(macro_analyses)} total · "
                     f"{len(no_consensus)} without a published consensus")
 
     upside: list[str] = []
@@ -677,7 +776,9 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
     invalidation.append("Large, sustained spot ETF flows or an idiosyncratic crypto event can "
                         "dominate the macro calendar for a full session.")
     if no_consensus:
-        invalidation.append(f"{len(no_consensus)} release(s) carry no publishable consensus, so "
+        invalidation.append(f"{len(no_consensus)} "
+                            f"{'release carries' if len(no_consensus) == 1 else 'releases carry'} "
+                            f"no publishable consensus, so "
                             f"their outcome is not bounded by the table above.")
 
     # ---- D. measured week profile (counts, not verdicts) ----------------
@@ -687,8 +788,10 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
                      key=lambda u: u.pct_circulating or 0, default=None)
     holidays = [d for d in ("2026-11-26",) if week.contains(date.fromisoformat(d))]
 
-    parts = [f"{n_hi_events} high-relevance release(s)", f"{n_no_cons} without a published consensus",
-             f"{len(unlock_events)} unlock(s)"]
+    parts = [f"{n_hi_events} high-relevance "
+             f"{'release' if n_hi_events == 1 else 'releases'}",
+             f"{n_no_cons} without a published consensus",
+             f"{len(unlock_events)} {'unlock' if len(unlock_events) == 1 else 'unlocks'}"]
     if top_unlock:
         parts.append(f"largest {top_unlock.token_symbol} at {top_unlock.pct_circulating:.2f}% of float")
     if holidays:
@@ -704,8 +807,11 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
 
     return WeeklyOutlook(
         week_label=week.label,
-        macro_environment=" ".join(macro_bits),
-        supply_events=" ".join(supply_bits),
+        # One statement per line, not one blob: the renderer puts a blank line
+        # between them, which is the whole difference between a paragraph and a
+        # wall. Joining with " " here silently undid that.
+        macro_environment="\n".join(macro_bits),
+        supply_events="\n".join(supply_bits),
         btc_bias=btc_bias,
         btc_upside=upside,
         btc_downside=downside,
