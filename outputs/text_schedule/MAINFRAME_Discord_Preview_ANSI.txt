@@ -1,0 +1,71 @@
+[1;37mMAINFRAME · CRYPTO CALENDAR[0m
+[0;37mNOV 2026 · W48 · 23–29 Nov · WIB (UTC+7)[0m
+[0;37m7 unlocks · 10 macro releases[0m
+
+[1;37mMON 23 NOV[0m                                          [0;37m3 events[0m
+[0;37m────────────────────────────────────────────────────────────────────[0m
+
+[1;36m[UNLOCK][0m
+  H            : $3.90M  (11.76% float · TBA · 1.0x vol)
+
+[1;32m[GROWTH][0m
+  EA Comp PMI  : 15:00 · est 51.5  (prev 51.7 · 50 = expansion)
+  EA Mfg PMI   : 15:00 · no estimate  (prev 52.7 · goods cycle)
+
+[1;37mTUE 24 NOV[0m                                          [0;37m2 events[0m
+[0;37m────────────────────────────────────────────────────────────────────[0m
+
+[1;36m[UNLOCK][0m
+  MON          : $236.82M  (144.65% float · 12:48 · 14.5x vol)
+
+[0;36m[SURVEY][0m
+  CB Conf      : 22:00 · no estimate
+                (prev 91.7 · expectations half)
+
+[1;37mWED 25 NOV[0m                                          [0;37m8 events[0m
+[0;37m────────────────────────────────────────────────────────────────────[0m
+
+[1;36m[UNLOCK][0m
+  XPL          : $6.51M  (2.92% float · 09:46 · 0.3x vol)
+  XPL          : $4.17M  (1.87% float · 09:46 · 0.2x vol)
+
+[1;31m[INFLATION][0m
+  Core PCE     : 20:30 · no estimate
+                (prev 3.1% · Fed's target gauge)
+  PCE          : 20:30 · no estimate  (prev 3.6% · headline only)
+
+[1;33m[JOBS][0m
+  Claims       : 20:30 · no estimate  (prev 200K · moved to Wed)
+
+[1;32m[GROWTH][0m
+  GDP Q3       : 20:30 · est 3.4%  (prev 3.4% · 2nd estimate)
+  Durables     : 20:30 · no estimate
+                (prev 1.9% · aircraft-distorted)
+
+[1;34m[HOUSING][0m
+  New Home     : 22:00 · no estimate  (prev 676K · small sample)
+
+[1;37mTHU 26 NOV[0m                                          [0;37m2 events[0m
+[0;37m────────────────────────────────────────────────────────────────────[0m
+
+[1;36m[UNLOCK][0m
+  HUMA         : $13.80M  (26.47% float · TBA · 2.3x vol)
+
+[1;35m[FED][0m
+  Beige Book   : 02:00 · no estimate  (prev N/A · qualitative)
+
+[1;37mFRI 27 NOV[0m                                           [0;37m1 event[0m
+[0;37m────────────────────────────────────────────────────────────────────[0m
+
+[1;36m[UNLOCK][0m
+  KNTQ         : $7.25M  (4.04% float · TBA · 1.2x vol)
+
+[1;37mSUN 29 NOV[0m                                           [0;37m1 event[0m
+[0;37m────────────────────────────────────────────────────────────────────[0m
+
+[1;36m[UNLOCK][0m
+  FF           : $6.70M  (2.24% float · 05:21 · 0.9x vol)
+
+[0;37m────────────────────────────────────────────────────────────────────[0m
+[0;37mno estimate = nothing published · x vol = value ÷ daily volume[0m
+

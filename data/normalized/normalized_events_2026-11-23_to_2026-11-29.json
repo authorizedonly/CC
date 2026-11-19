@@ -1,7 +1,7 @@
 {
   "week": "2026-11-23_to_2026-11-29",
   "week_display": "NOV 2026 | W48",
-  "generated_at_wib": "2026-11-19T13:29:35+07:00",
+  "generated_at_wib": "2026-11-19T16:38:06+07:00",
   "macro_events": [
     {
       "event_name": "Euro Area S&P Global Composite PMI (Flash)",
@@ -20,8 +20,8 @@
       "provenance": {
         "source_name": "Trading Economics — Euro Area Calendar",
         "source_url": "https://tradingeconomics.com/euro-area/calendar",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": "Trading Economics consensus panel",
         "previous_source": "Trading Economics (October 2026 print)",
@@ -52,8 +52,8 @@
       "provenance": {
         "source_name": "Investing.com economic calendar / S&P Global",
         "source_url": "https://www.investing.com/economic-calendar/manufacturing-pmi-201",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "S&P Global flash estimate, 2 Nov 2026 (52.7 vs 52.4 forecast)",
@@ -85,8 +85,8 @@
       "provenance": {
         "source_name": "Econvitals release calendar (FRED/BLS/BEA/Census + consensus via Nasdaq & Goldman Sachs)",
         "source_url": "https://econvitals.org/calendar/",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "The Conference Board, 27 Oct 2026 release (91.7 vs 84.2 revised)",
@@ -118,8 +118,8 @@
       "provenance": {
         "source_name": "Econvitals release calendar (BEA data)",
         "source_url": "https://econvitals.org/calendar/",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "BEA PCE release for September 2026 (core y/y 3.1%)",
@@ -151,8 +151,8 @@
       "provenance": {
         "source_name": "Econvitals release calendar (BEA data; consensus via Nasdaq / Goldman Sachs)",
         "source_url": "https://econvitals.org/calendar/",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "CROSS-CHECKED",
         "forecast_source": "Econvitals consensus 3.4%; simianx.ai calendar also lists 3.4% consensus",
         "previous_source": "BEA advance estimate Q3 2026 (3.4%)",
@@ -183,8 +183,8 @@
       "provenance": {
         "source_name": "Econvitals release calendar (DOL data)",
         "source_url": "https://econvitals.org/calendar/",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "DOL weekly claims, week ending 14 Nov 2026 (200K; 198K consensus)",
@@ -216,8 +216,8 @@
       "provenance": {
         "source_name": "Econvitals release calendar (BEA data)",
         "source_url": "https://econvitals.org/calendar/",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "BEA PCE release for September 2026 (headline y/y 3.6%, m/m 0.5%)",
@@ -249,8 +249,8 @@
       "provenance": {
         "source_name": "Econvitals release calendar (Census data)",
         "source_url": "https://econvitals.org/calendar/",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "Census durable goods, September 2026 (+1.9%)",
@@ -282,8 +282,8 @@
       "provenance": {
         "source_name": "Econvitals release calendar (Census data)",
         "source_url": "https://econvitals.org/calendar/",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "Census new residential sales, September 2026 (676K annualised)",
@@ -315,8 +315,8 @@
       "provenance": {
         "source_name": "Federal Reserve Board calendar (via Fed events diary and Admiral Markets market calendar)",
         "source_url": "https://www.federalreserve.gov/monetarypolicy/beige-book-default.htm",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "CROSS-CHECKED",
         "forecast_source": null,
         "previous_source": null,
@@ -355,8 +355,8 @@
       "provenance": {
         "source_name": "DefiLlama Unlocks — Monad (MON)",
         "source_url": "https://defillama.com/unlocks/monad",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "CROSS-CHECKED",
         "forecast_source": null,
         "previous_source": "DefiLlama unlock schedule",
@@ -389,8 +389,8 @@
       "provenance": {
         "source_name": "DefiLlama Unlocks — Plasma (XPL)",
         "source_url": "https://defillama.com/unlocks/plasma",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "DefiLlama unlock schedule",
@@ -423,8 +423,8 @@
       "provenance": {
         "source_name": "DefiLlama Unlocks — Plasma (XPL)",
         "source_url": "https://defillama.com/unlocks/plasma",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "DefiLlama unlock schedule",
@@ -457,8 +457,8 @@
       "provenance": {
         "source_name": "bullishmarketcap.com unlock schedule (DefiLlama model) / CoinGecko token page",
         "source_url": "https://bullishmarketcap.com/unlocks/falcon-finance",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "Monthly vesting cadence",
@@ -491,8 +491,8 @@
       "provenance": {
         "source_name": "CoinGecko tokenomics cross-check / Dropstab event feed (HUMA)",
         "source_url": "https://www.coingecko.com/en/coins/huma-finance",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "Project vesting schedule via aggregator",
@@ -525,8 +525,8 @@
       "provenance": {
         "source_name": "DefiLlama Unlocks — Humanity (H)",
         "source_url": "https://defillama.com/unlocks/humanity",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "DefiLlama unlock schedule",
@@ -559,8 +559,8 @@
       "provenance": {
         "source_name": "world-crypt.net calendar (DefiLlama vesting model) cross-checked with DefiLlama unlocks list",
         "source_url": "https://world-crypt.net/calendar/kinetiq-kntq-token-unlock-2026-11-27/",
-        "retrieved_at": "2026-11-19T13:29:35+07:00",
-        "verified_at": "2026-11-19T13:29:35+07:00",
+        "retrieved_at": "2026-11-19T16:38:06+07:00",
+        "verified_at": "2026-11-19T16:38:06+07:00",
         "data_quality": "SINGLE-SOURCE",
         "forecast_source": null,
         "previous_source": "DefiLlama monthly vesting step (30.44-day cadence)",
@@ -582,10 +582,10 @@
       "importance": "MEDIUM",
       "time_wib": "15:00",
       "date_wib": "2026-11-23",
-      "bias": "CONDITIONAL",
+      "impact": "ROUTINE",
       "confidence": "MODERATE CONFIDENCE",
-      "headline": "Euro Area S&P Global Composite PMI (Flash) — Forecast 51.5",
-      "body": "Consensus of 51.5 is lower than the previous 51.7 (0.4% lower on the prior print), which means the market has already positioned for a softer outcome. PMI transmits through the 50 expansion line and through its price and employment sub-components, which carry more information than the headline. Growth data cut both ways: strength supports yields, weakness supports easing but can turn into risk-off.",
+      "headline": "Euro Area S&P Global Composite PMI (Flash) — consensus 51.5",
+      "body": "The comparison that matters is the print against the 51.5 consensus, not against the 51.7 prior reading. Composite PMIs price euro-area growth expectations, a second-order input for BTC relative to US rates.",
       "scenarios": []
     },
     {
@@ -596,10 +596,10 @@
       "importance": "MEDIUM",
       "time_wib": "15:00",
       "date_wib": "2026-11-23",
-      "bias": "CONDITIONAL",
+      "impact": "CONDITIONAL — no consensus",
       "confidence": "MODERATE CONFIDENCE",
-      "headline": "Euro Area HCOB Manufacturing PMI (Flash) — Forecast N/A (Prev 52.7)",
-      "body": "No consensus was published, so the only anchor is the previous reading of 52.7; treat the reaction as surprise-driven. PMI transmits through the 50 expansion line and through its price and employment sub-components, which carry more information than the headline. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.",
+      "headline": "Euro Area HCOB Manufacturing PMI (Flash) — consensus not published (prior 52.7)",
+      "body": "EA Mfg. PMI goes to print with no published consensus; the 52.7 prior reading is the only bar to measure it against. Manufacturing PMIs lead the goods cycle; they move growth expectations without touching the policy path directly.",
       "scenarios": []
     },
     {
@@ -610,10 +610,10 @@
       "importance": "MEDIUM",
       "time_wib": "22:00",
       "date_wib": "2026-11-24",
-      "bias": "CONDITIONAL",
+      "impact": "CONDITIONAL — no consensus",
       "confidence": "MODERATE CONFIDENCE",
-      "headline": "US Conference Board Consumer Confidence — Forecast N/A (Prev 91.7)",
-      "body": "No consensus was published, so the only anchor is the previous reading of 91.7; treat the reaction as surprise-driven. Confidence surveys lead consumption with mixed reliability; the expectations sub-index has been the more informative component than the headline. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.",
+      "headline": "US Conference Board Consumer Confidence — consensus not published (prior 91.7)",
+      "body": "Nothing to beat here: CB Confidence has no consensus, so the 91.7 prior reading does the work of one. Survey confidence is an expectations input, not a realised activity measure, so its own sub-indices matter more than the headline.",
       "scenarios": []
     },
     {
@@ -624,14 +624,14 @@
       "importance": "HIGH",
       "time_wib": "20:30",
       "date_wib": "2026-11-25",
-      "bias": "CONDITIONAL",
+      "impact": "CONDITIONAL — no consensus",
       "confidence": "MODERATE CONFIDENCE",
-      "headline": "US PCE Price Index (Core, YoY) — Forecast N/A (Prev 3.1%)",
-      "body": "No consensus was published, so the only anchor is the previous reading of 3.1%; treat the reaction as surprise-driven. PCE lands alongside personal income and spending, and is watched because it is the Fed's target measure rather than a market proxy for inflation. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.",
+      "headline": "US PCE Price Index (Core, YoY) — consensus not published (prior 3.1%)",
+      "body": "The 3.1% prior reading is the sole reference for US Core PCE — no consensus was published for this print. Core PCE is the Fed's stated target measure; it strips food and energy, so it moves the policy path more than the headline does.",
       "scenarios": [
-        "Below consensus: reduces the expected rate path, typically softer DXY and yields, generally supportive for BTC.",
-        "In line: positioning and the surrounding growth data dominate, so expect a muted initial move.",
-        "Above consensus: revives policy-hold expectations, pressuring duration and risk assets; this is the bearish BTC path, though an overshoot driven by a single volatile component is discounted faster than a broad-based one."
+        "Below consensus: the expected policy path moves lower; the input is front-end yields.",
+        "In line: positioning and the surrounding growth data dominate the session.",
+        "Above consensus: the expected policy path moves higher; an overshoot driven by one volatile component is discounted faster than a broad-based one."
       ]
     },
     {
@@ -642,14 +642,14 @@
       "importance": "HIGH",
       "time_wib": "20:30",
       "date_wib": "2026-11-25",
-      "bias": "CONDITIONAL",
+      "impact": "ROUTINE",
       "confidence": "HIGH CONFIDENCE",
-      "headline": "US GDP (Second Estimate, Q3 2026) — Forecast 3.4%",
-      "body": "Consensus of 3.4% is unchanged from the previous 3.4%, so the market expects little change and the risk sits in the deviation. A second GDP estimate mostly matters through revisions to the growth mix: an upward revision driven by inventories is not the same signal as one driven by final demand. Growth data cut both ways: strength supports yields, weakness supports easing but can turn into risk-off.",
+      "headline": "US GDP (Second Estimate, Q3 2026) — consensus 3.4%",
+      "body": "Consensus repeats the 3.4% prior reading, so only a departure from that level is new information. GDP releases move the growth estimate itself; only the composition revision changes what the market expects from the Fed.",
       "scenarios": [
-        "Above consensus: supports growth expectations and typically lifts yields; whether BTC benefits depends on whether the move is read as reacceleration or as a delay to easing.",
-        "In line: sub-components and prior revisions matter more than the headline.",
-        "Below consensus: softer growth lowers yields and can support the rate-cut story, but sustained deterioration eventually turns this into a risk-off transmission instead."
+        "Above consensus: read as growth reacceleration, the input is the front end of the curve.",
+        "In line: sub-components and prior revisions carry more than the headline.",
+        "Below consensus: read as slowing growth, the input is the expected policy path rather than the activity level itself."
       ]
     },
     {
@@ -660,10 +660,10 @@
       "importance": "MEDIUM",
       "time_wib": "20:30",
       "date_wib": "2026-11-25",
-      "bias": "CONDITIONAL",
+      "impact": "CONDITIONAL — no consensus",
       "confidence": "MODERATE CONFIDENCE",
-      "headline": "US Initial Jobless Claims — Forecast N/A (Prev 200K)",
-      "body": "No consensus was published, so the only anchor is the previous reading of 200K; treat the reaction as surprise-driven. Weekly claims are the highest-frequency labour-market series, so they set the tone for the following week's payroll positioning rather than a durable trend. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.",
+      "headline": "US Initial Jobless Claims — consensus not published (prior 200K)",
+      "body": "Jobless Claims arrives unmeasured against expectations; 200K is the last published reading. Jobless claims are the highest-frequency labour read, so a single week is noise unless it breaks the four-week average.",
       "scenarios": []
     },
     {
@@ -674,10 +674,10 @@
       "importance": "MEDIUM",
       "time_wib": "20:30",
       "date_wib": "2026-11-25",
-      "bias": "CONDITIONAL",
+      "impact": "CONDITIONAL — no consensus",
       "confidence": "MODERATE CONFIDENCE",
-      "headline": "US PCE Price Index (Headline, YoY) — Forecast N/A (Prev 3.6%)",
-      "body": "No consensus was published, so the only anchor is the previous reading of 3.6%; treat the reaction as surprise-driven. PCE lands alongside personal income and spending, and is watched because it is the Fed's target measure rather than a market proxy for inflation. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.",
+      "headline": "US PCE Price Index (Headline, YoY) — consensus not published (prior 3.6%)",
+      "body": "No bar was published for US PCE; treat 3.6% as the reference point and the print as a surprise. Headline PCE is the broader print; the Fed targets the core cut, so this release matters mainly through the gap to core.",
       "scenarios": []
     },
     {
@@ -688,10 +688,10 @@
       "importance": "LOW",
       "time_wib": "20:30",
       "date_wib": "2026-11-25",
-      "bias": "CONDITIONAL",
+      "impact": "CONDITIONAL — no consensus",
       "confidence": "MODERATE CONFIDENCE",
-      "headline": "US Durable Goods Orders (MoM) — Forecast N/A (Prev 1.9%)",
-      "body": "No consensus was published, so the only anchor is the previous reading of 1.9%; treat the reaction as surprise-driven. Headline durable goods are distorted by aircraft orders; the non-defence capital goods ex-aircraft series is what carries through to investment expectations and yields. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.",
+      "headline": "US Durable Goods Orders (MoM) — consensus not published (prior 1.9%)",
+      "body": "Durable Goods goes to print with no published consensus; the 1.9% prior reading is the only bar to measure it against. Durable goods is a capex proxy; the headline is aircraft-distorted, so the core series carries the information.",
       "scenarios": []
     },
     {
@@ -702,10 +702,10 @@
       "importance": "LOW",
       "time_wib": "22:00",
       "date_wib": "2026-11-25",
-      "bias": "CONDITIONAL",
+      "impact": "CONDITIONAL — no consensus",
       "confidence": "MODERATE CONFIDENCE",
-      "headline": "US New Home Sales — Forecast N/A (Prev 676K)",
-      "body": "No consensus was published, so the only anchor is the previous reading of 676K; treat the reaction as surprise-driven. New home sales are a small, noisy, revision-prone series, so the market usually treats them as context rather than a catalyst. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.",
+      "headline": "US New Home Sales — consensus not published (prior 676K)",
+      "body": "Nothing to beat here: New Home Sales has no consensus, so the 676K prior reading does the work of one. New home sales is the rate-sensitivity read; a small sample means the series is revised heavily.",
       "scenarios": []
     },
     {
@@ -716,14 +716,14 @@
       "importance": "HIGH",
       "time_wib": "02:00",
       "date_wib": "2026-11-26",
-      "bias": "VOLATILITY RISK",
+      "impact": "HIGH VARIANCE",
       "confidence": "LOW CONFIDENCE",
-      "headline": "Federal Reserve Beige Book — No numeric consensus",
-      "body": "Neither a previous print nor a consensus figure is published for this release. The Beige Book is qualitative, so it shifts narrative around regional labour demand and pricing power ahead of the December FOMC rather than printing a numberable surprise. Qualitative release: no consensus to beat, so the risk is narrative repricing, not a surprise print.",
+      "headline": "Federal Reserve Beige Book — consensus not published; no prior reading",
+      "body": "Fed Beige Book has neither a prior reading nor a consensus, so it cannot be measured against expectations at all. The Beige Book is qualitative; the information is in the tone words across districts, not in a number.",
       "scenarios": [
-        "Hawkish content: pushes real yields and USD higher, compressing the liquidity premium that BTC has historically traded on.",
-        "Neutral content: the calendar's other releases take over as the driver.",
-        "Dovish content: improves liquidity expectations; this is usually the cleanest tailwind channel for crypto risk appetite."
+        "Hawkish content: the input is real yields and the USD.",
+        "Neutral content: other releases in the week become the driver.",
+        "Dovish content: the input is the expected liquidity path."
       ]
     }
   ],
@@ -740,12 +740,11 @@
       "pct_total": null,
       "unlock_type": "CLIFF",
       "recipient": "Team, Investors, Category Labs Treasury",
-      "supply_impact": "HIGH",
-      "supply_impact_reason": "Releases 144.7% of circulating supply in one event; value equals 14.5x 24h volume, so absorption needs several sessions; recipients are insiders (team/investors/treasury).",
-      "bias": "BEARISH — Individual Token",
+      "impact": "Extreme",
       "confidence": "HIGH CONFIDENCE",
-      "headline": "[UNLOCK] MON Token Unlock — 144.65% of Circulating Supply",
-      "body": "Potential high supply overhang: the tranche adds 17.11B MON (~$236.82M), meaningful relative to both circulating supply and the token's own traded liquidity. Releases 144.7% of circulating supply in one event; value equals 14.5x 24h volume, so absorption needs several sessions; recipients are insiders (team/investors/treasury). Against roughly $16.35M of daily traded value, absorbing the release at current liquidity would take more than a single session. Recipients are team, investors, category labs treasury; whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC."
+      "headline": "MON — 144.65% of float",
+      "body": "The tranche is 1.4x the entire float that exists today, so there is no absorption path that leaves the cap table unchanged. Every recipient is an insider. The one variable that changes this is a new lock-up commitment before Tuesday; nothing on the public schedule shows one.",
+      "scope": "Scope: MON only. This changes MON's own float; it is not a BTC input."
     },
     {
       "event_id": "ac0f5604c754",
@@ -759,12 +758,11 @@
       "pct_total": null,
       "unlock_type": "CLIFF",
       "recipient": "Team and Investors",
-      "supply_impact": "MODERATE",
-      "supply_impact_reason": "Releases 2.92% of circulating supply; value is only 0.27x 24h volume; recipients are insiders (team/investors/treasury).",
-      "bias": "CAUTIOUS — Individual Token",
+      "impact": "Moderate",
       "confidence": "MODERATE CONFIDENCE",
-      "headline": "[UNLOCK] XPL Token Unlock — 2.92% of Circulating Supply",
-      "body": "Moderate supply increase: the tranche adds 138.9M XPL (~$6.51M), large enough to require absorption but not extreme relative to float. Releases 2.92% of circulating supply; value is only 0.27x 24h volume; recipients are insiders (team/investors/treasury). Against roughly $24.43M of daily traded value, the tranche is small enough that liquidity alone does not force a distressed reaction. Recipients are team and investors; whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC."
+      "headline": "XPL — 2.92% of float",
+      "body": "Team and investor portion of a same-minute pair. This tranche alone is 1.39% of supply (2.92% of float); the last change this addressable group produced was the public sale allocation.",
+      "scope": "Scope: XPL only. This changes XPL's own float; it is not a BTC input."
     },
     {
       "event_id": "ac0f5604c754",
@@ -778,12 +776,11 @@
       "pct_total": null,
       "unlock_type": "CLIFF",
       "recipient": "Ecosystem & Growth",
-      "supply_impact": "LOW",
-      "supply_impact_reason": "Releases 1.87% of circulating supply; value is only 0.17x 24h volume; recipients are ecosystem/community allocations, which are less likely to be sold immediately.",
-      "bias": "NEUTRAL — Individual Token",
+      "impact": "Low",
       "confidence": "MODERATE CONFIDENCE",
-      "headline": "[UNLOCK] XPL Token Unlock — 1.87% of Circulating Supply",
-      "body": "Low supply impact: the tranche adds 88.9M XPL (~$4.17M), small relative to float or spread over a linear schedule. Releases 1.87% of circulating supply; value is only 0.17x 24h volume; recipients are ecosystem/community allocations, which are less likely to be sold immediately. Against roughly $24.43M of daily traded value, the tranche is small enough that liquidity alone does not force a distressed reaction. Recipients are ecosystem & growth; whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC."
+      "headline": "XPL — 1.87% of float",
+      "body": "Ecosystem side of the same-minute pair; combined dilution across both tranches is about 4.8% of float rather than either headline figure. Daily volume is roughly $24M against $10.7M combined — mechanically clearable, but the concentration into one timestamp is what stands out.",
+      "scope": "Scope: the XPL float alone. Nothing here transmits to BTC or to other tokens."
     },
     {
       "event_id": "260b8cfc7c5e",
@@ -797,12 +794,11 @@
       "pct_total": 0.75,
       "unlock_type": "CLIFF",
       "recipient": "Ecosystem",
-      "supply_impact": "LOW",
-      "supply_impact_reason": "Releases 2.24% of circulating supply; value is only 0.94x 24h volume; recipients are ecosystem/community allocations, which are less likely to be sold immediately.",
-      "bias": "NEUTRAL — Individual Token",
+      "impact": "Moderate",
       "confidence": "MODERATE CONFIDENCE",
-      "headline": "[UNLOCK] FF Token Unlock — 2.24% of Circulating Supply",
-      "body": "Low supply impact: the tranche adds 75.0M FF (~$6.70M), small relative to float or spread over a linear schedule. Releases 2.24% of circulating supply; value is only 0.94x 24h volume; recipients are ecosystem/community allocations, which are less likely to be sold immediately. Against roughly $7.14M of daily traded value, the tranche is small enough that liquidity alone does not force a distressed reaction. Recipients are ecosystem; whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC."
+      "headline": "FF — 2.24% of float",
+      "body": "Smallest supply impact of the week by recipient type. The allocation is ecosystem, and the team/investor portion is staked for three months, so most of it does not reach tradeable float on day one.",
+      "scope": "Scope: FF only. This changes FF's own float; it is not a BTC input."
     },
     {
       "event_id": "2430221c86c4",
@@ -816,12 +812,11 @@
       "pct_total": 4.5877,
       "unlock_type": "CLIFF",
       "recipient": "Team, advisors and major investors (first insider cliff)",
-      "supply_impact": "HIGH",
-      "supply_impact_reason": "Releases 26.5% of circulating supply in one event; value is 2.3x 24h volume; recipients are insiders (team/investors/treasury).",
-      "bias": "BEARISH — Individual Token",
-      "confidence": "HIGH CONFIDENCE",
-      "headline": "[UNLOCK] HUMA Token Unlock — 26.47% of Circulating Supply",
-      "body": "Potential high supply overhang: the tranche adds 458.8M HUMA (~$13.80M), meaningful relative to both circulating supply and the token's own traded liquidity. Releases 26.5% of circulating supply in one event; value is 2.3x 24h volume; recipients are insiders (team/investors/treasury). Against roughly $6.04M of daily traded value, absorbing the release at current liquidity would take more than a single session. Recipients are team, advisors and major investors (first insider cliff); whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC."
+      "impact": "High",
+      "confidence": "MODERATE CONFIDENCE",
+      "headline": "HUMA — 26.47% of float",
+      "body": "First insider cliff, already postponed once from May. Six months of anticipation means positioning had time to build. Daily volume is roughly $6M against a $13.8M tranche, so clearing it takes more than one session at current liquidity.",
+      "scope": "Scope: HUMA only. This changes HUMA's own float; it is not a BTC input."
     },
     {
       "event_id": "a91495fb314b",
@@ -835,12 +830,11 @@
       "pct_total": 2.5397,
       "unlock_type": "CLIFF",
       "recipient": "Team, Ecosystem Fund, Investors, Identity Verification Rewards",
-      "supply_impact": "HIGH",
-      "supply_impact_reason": "Releases 11.8% of circulating supply in one event; value is 1.0x 24h volume; recipients are insiders (team/investors/treasury).",
-      "bias": "BEARISH — Individual Token",
-      "confidence": "HIGH CONFIDENCE",
-      "headline": "[UNLOCK] H Token Unlock — 11.76% of Circulating Supply",
-      "body": "Potential high supply overhang: the tranche adds 254.0M H (~$3.90M), meaningful relative to both circulating supply and the token's own traded liquidity. Releases 11.8% of circulating supply in one event; value is 1.0x 24h volume; recipients are insiders (team/investors/treasury). Against roughly $3.82M of daily traded value, absorbing the release at current liquidity would take more than a single session. Recipients are team, ecosystem fund, investors, identity verification rewards; whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC."
+      "impact": "High",
+      "confidence": "MODERATE CONFIDENCE",
+      "headline": "H — 11.76% of float",
+      "body": "Large as a share of float, small in dollars. Daily volume already runs near $3.8M, roughly the size of the tranche, so liquidity alone can clear it inside a session. The ecosystem allocation is not the part that typically distributes first.",
+      "scope": "Scope: H only. This changes H's own float; it is not a BTC input."
     },
     {
       "event_id": "7b02457a4777",
@@ -854,28 +848,27 @@
       "pct_total": 1.2916667,
       "unlock_type": "CLIFF",
       "recipient": "Core Contributors, Investors",
-      "supply_impact": "MODERATE",
-      "supply_impact_reason": "Releases 4.04% of circulating supply; value is 1.2x 24h volume; recipients are insiders (team/investors/treasury).",
-      "bias": "CAUTIOUS — Individual Token",
+      "impact": "Moderate",
       "confidence": "MODERATE CONFIDENCE",
-      "headline": "[UNLOCK] KNTQ Token Unlock — 4.04% of Circulating Supply",
-      "body": "Moderate supply increase: the tranche adds 12.9M KNTQ (~$7.25M), large enough to require absorption but not extreme relative to float. Releases 4.04% of circulating supply; value is 1.2x 24h volume; recipients are insiders (team/investors/treasury). Against roughly $6.10M of daily traded value, absorbing the release at current liquidity would take more than a single session. Recipients are core contributors, investors; whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC."
+      "headline": "KNTQ — 4.04% of float",
+      "body": "A recurring monthly step rather than a one-off cliff: the same 12.9M released before and releases again in December. Predictable cadence reduces surprise, not supply.",
+      "scope": "Scope: KNTQ only. This changes KNTQ's own float; it is not a BTC input."
     }
   ],
   "outlook": {
     "week_label": "2026-11-23_to_2026-11-29",
-    "macro_environment": "The week's macro weight sits in 3 high-relevance release(s): US Core PCE (20:30 WIB, WED 25 NOV); US GDP Q3 (20:30 WIB, WED 25 NOV); Fed Beige Book (02:00 WIB, THU 26 NOV). Inflation coverage is US Core PCE, US PCE, covering both the headline and core PCE measures. The binding question is whether core services inflation keeps the Fed on hold rather than whether the headline falls. Labour data (Jobless Claims) arrives in a holiday-shortened week, so positioning is thin and the reaction function is more about the December FOMC than about the print itself. Activity releases (EA Composite PMI, EA Mfg. PMI, US GDP Q3, Durable Goods) frame the growth side of the trade-off; revisions to the GDP mix carry more information than the second-estimate headline. Policy communication is qualitative this week (no rate decision), so it influences the narrative around the 8-9 December FOMC rather than the level of rates. 8 of the week's 10 releases have no published consensus (EA Mfg. PMI, CB Confidence, US Core PCE, Jobless Claims, US PCE, Durable Goods, New Home Sales, Fed Beige Book), so they are treated as surprise-driven and are not used to anchor the weekly bias. USD and front-end Treasury yields remain the operative transmission channel into crypto; a rate-expectations shift matters more for BTC than the raw growth numbers.",
-    "supply_events": "7 scheduled unlock event(s) land in the week, worth roughly $279.1m at retrieval-date marks. Largest by USD value: MON $236.82M on TUE 24 NOV; HUMA $13.80M on THU 26 NOV; KNTQ $7.25M on FRI 27 NOV. Largest by relative dilution: MON at 144.65% of circulating supply; HUMA at 26.47% of circulating supply; H at 11.76% of circulating supply. MON, HUMA, H carry the highest supply-overhang classification. That is a dilution risk for those tokens specifically, not evidence of broad-market selling. Unlock schedules increase potential supply; they do not prove recipients sell. Treat them as token-level risk, not as a BTC-level signal.",
-    "btc_bias": "NEUTRAL WITH ELEVATED VOLATILITY — no clean directional edge from the calendar",
+    "macro_environment": "The week's macro weight sits in 3 high-relevance release(s): US Core PCE (20:30 WIB, WED 25 NOV); US GDP Q3 (20:30 WIB, WED 25 NOV); Fed Beige Book (02:00 WIB, THU 26 NOV). Inflation coverage is US Core PCE, US PCE, covering both the headline and core PCE measures. Core services is the slower-moving half of that pair, so the core print usually moves the rate path more than the headline does. Labour data (Jobless Claims) arrives in a holiday-shortened week; thinner positioning means the same surprise can produce a wider tape reaction than in a full session. Activity releases (EA Composite PMI, EA Mfg. PMI, US GDP Q3, Durable Goods) cover the growth side; on a second estimate the revision to the composition carries more information than the headline number. Policy communication is qualitative this week (no rate decision), so it moves expectations for the 9 December FOMC rather than the policy rate itself. 8 of the week's 10 releases have no published consensus (EA Mfg. PMI, CB Confidence, US Core PCE, Jobless Claims, US PCE, Durable Goods, New Home Sales, Fed Beige Book), so they are treated as surprise-driven rather than measured against a published bar. USD and front-end Treasury yields remain the operative transmission channel into crypto; a rate-expectations shift matters more for BTC than the raw growth numbers.",
+    "supply_events": "7 scheduled unlock event(s) land in the week, worth roughly $279.1m at retrieval-date marks. Largest by USD value: MON $236.82M on TUE 24 NOV; HUMA $13.80M on THU 26 NOV; KNTQ $7.25M on FRI 27 NOV. Largest by relative dilution: MON at 144.65% of circulating supply; HUMA at 26.47% of circulating supply; H at 11.76% of circulating supply. MON, HUMA, H have the largest scheduled increase in tradable float this week. That figure applies to those tokens only; it says nothing about BTC. Unlock schedules increase potential supply; they do not prove recipients sell. Treat them as token-level risk, not as a BTC-level signal.",
+    "btc_bias": "3 high-relevance release(s) · 10 total · 8 without a published consensus",
     "btc_upside": [
-      "A cooler-than-expected US Core PCE print on WED 25 NOV — lowers the expected policy path.",
-      "A cooler-than-expected US PCE print on WED 25 NOV — lowers the expected policy path.",
-      "Dovish tone in the Fed Beige Book on THU 26 NOV — improves the liquidity narrative."
+      "US Core PCE on WED 25 NOV prints below (no consensus published) — the gap itself moves the expected policy path; crypto trades it through USD and front-end yields.",
+      "US PCE on WED 25 NOV prints below (no consensus published) — the gap itself moves the expected policy path; crypto trades it through USD and front-end yields.",
+      "Fed Beige Book on THU 26 NOV reads dovish — lowers real yields; crypto's channel is liquidity, not the level itself."
     ],
     "btc_downside": [
-      "A hotter-than-expected US Core PCE print on WED 25 NOV — revives hold/hike expectations.",
-      "A hotter-than-expected US PCE print on WED 25 NOV — revives hold/hike expectations.",
-      "Hawkish tone in the Fed Beige Book — pushes real yields and USD higher."
+      "US Core PCE on WED 25 NOV prints above (no consensus published) — same channel, opposite sign on the rate path.",
+      "US PCE on WED 25 NOV prints above (no consensus published) — same channel, opposite sign on the rate path.",
+      "Fed Beige Book reads hawkish — raises real yields and USD through the same channel."
     ],
     "volatility_windows": [
       "US Core PCE — WED 25 NOV 20:30 WIB",
@@ -883,14 +876,14 @@
       "Fed Beige Book — THU 26 NOV 02:00 WIB"
     ],
     "invalidation": [
-      "A clear downside inflation surprise combined with softening claims would flip the cautionary framing toward an easing-led risk bid.",
-      "A macro-driven repricing of the December FOMC path supersedes everything in this calendar-based view.",
-      "Large, sustained spot ETF flows or an idiosyncratic crypto event can dominate the macro calendar entirely for a full session.",
-      "8 release(s) carry no publishable consensus, so their outcome is unmodelled and can invalidate the weekly narrative in a single print."
+      "Any release above prints outside its published range; the branches above name the channel, not the size of the move.",
+      "A repricing of the December FOMC path outside the calendar window changes the rate channel this note is keyed to.",
+      "Large, sustained spot ETF flows or an idiosyncratic crypto event can dominate the macro calendar for a full session.",
+      "8 release(s) carry no publishable consensus, so their outcome is not bounded by the table above."
     ],
-    "risk_regime": "MIXED / NEUTRAL — tilted defensive into event risk",
-    "risk_reason": "Macro event risk and a high-overhang token unlock land in the same holiday-shortened week, which compresses liquidity and amplifies single-print reactions. Neither the macro nor the supply side provides a clean one-directional signal, so the honest classification is mixed.",
-    "caveat": "Fundamental bias is not a trading signal. This calendar does not produce price targets, and macro-calendar analysis alone cannot reliably predict BTC price. Confidence labels reflect data completeness, not probability."
+    "risk_regime": "3 high-relevance release(s) · 8 without a published consensus · 7 unlock(s) · largest MON at 144.65% of float · US session shortened by the Thanksgiving holiday",
+    "risk_reason": "These are counts of scheduled items, not a market state. Where the macro prints land relative to consensus, and whether unlock recipients transfer or hold, are the two variables this note cannot resolve in advance.",
+    "caveat": "This is a schedule description, not a trading signal. It does not produce price targets, and a macro calendar alone cannot predict BTC price. Confidence labels reflect data completeness, not probability."
   },
   "validation_findings": [
     {

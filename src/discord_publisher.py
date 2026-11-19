@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 from .config import Config
-from .text_report import chunk_for_discord
+from .text_report import chunk_for_discord, split_schedule_for_discord
 
 API_BASE = "https://discord.com/api/v10"
 
@@ -182,7 +182,8 @@ class DiscordPublisher:
                 schedule_md: str,
                 analysis_md: str,
                 outlook_md: str,
-                enabled: bool) -> PublishResult:
+                enabled: bool,
+                schedule_ansi: Optional[str] = None) -> PublishResult:
         if not enabled:
             return PublishResult(attempted=False, ok=True,
                                  skipped_reason="Publishing disabled (--publish not passed or auto_post=false)")
@@ -201,9 +202,24 @@ class DiscordPublisher:
                 result.messages_sent += 1
                 time.sleep(self.delay)
 
-            sections = []
+            # The schedule is a monospace table; splitting it anywhere but on a
+            # day boundary would shear its columns, so it uses its own splitter
+            # and is posted as one or more fenced, self-contained messages.
             if self.cfg.get("discord.post_schedule", True):
-                sections.append(("**MAINFRAME | WEEKLY SCHEDULE (WIB)**\n" + schedule_md))
+                self._send_text("**MAINFRAME | WEEKLY SCHEDULE (WIB)**")
+                result.messages_sent += 1
+                time.sleep(self.delay)
+                # Prefer the ANSI-coloured render; Discord only shows colour inside
+                # an ```ansi block. Falls back to the plain card if unavailable.
+                use_ansi = bool(schedule_ansi) and self.cfg.get("discord.use_ansi", True)
+                card = schedule_ansi if use_ansi else schedule_md
+                for chunk in split_schedule_for_discord(
+                        card, self.max_chars, fence_lang="ansi" if use_ansi else ""):
+                    self._send_text(chunk)
+                    result.messages_sent += 1
+                    time.sleep(self.delay)
+
+            sections = []
             if self.cfg.get("discord.post_analysis", True):
                 sections.append(("**MAINFRAME | FUNDAMENTAL ANALYSIS**\n" + analysis_md))
             if self.cfg.get("discord.post_outlook", True):

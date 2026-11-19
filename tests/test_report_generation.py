@@ -37,27 +37,51 @@ def bundle():
     return macro, unlocks, macro_an, unlock_an
 
 
-def test_schedule_has_all_seven_days(bundle):
+def test_schedule_covers_every_day_with_events(bundle):
+    """Days with no activity are omitted rather than padded with 'no event'."""
     macro, unlocks, _, _ = bundle
     md = build_schedule_markdown(WEEK, macro, unlocks)
-    for abbr in ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"):
+    for abbr in ("MON", "TUE", "WED", "THU", "FRI", "SUN"):
         assert abbr in md
-    assert "TIMEZONE: WIB (UTC+7)" in md
+    assert "WIB (UTC+7)" in md
     assert "W48" in md
+    assert "macro releases" in md
 
 
-def test_schedule_marks_empty_days(bundle):
+def test_schedule_omits_empty_days(bundle):
     macro, unlocks, _, _ = bundle
     md = build_schedule_markdown(WEEK, macro, unlocks)
-    assert "No Event" in md  # Saturday is genuinely empty this week
+    assert "SAT" not in md  # Saturday has no events this week
+
+
+def test_schedule_uses_label_colon_value_rows(bundle):
+    """Desk-card format: `Label : value  (aside)`, aligned label column."""
+    macro, unlocks, _, _ = bundle
+    md = build_schedule_markdown(WEEK, macro, unlocks)
+    for label in ("Float   :", "Impact  :", "Read    :", "To      :"):
+        assert label not in md
+    assert "│" not in md
+    rows = [l for l in md.splitlines() if l.startswith("  ") and ":" in l]
+    assert rows, "no label:value rows"
+    cols = {l.index(":") for l in rows}
+    assert len(cols) == 1, f"label column is ragged: {sorted(cols)}"
+
+
+def test_schedule_lines_fit_mobile_width(bundle):
+    macro, unlocks, _, _ = bundle
+    for line in build_schedule_markdown(WEEK, macro, unlocks).splitlines():
+        assert len(line) <= 68, f"line too wide ({len(line)}): {line}"
 
 
 def test_schedule_lines_contain_prev_and_est(bundle):
     macro, unlocks, _, _ = bundle
+    from src.tone import short_label
+
     md = build_schedule_markdown(WEEK, macro, unlocks)
     for ev in macro:
-        assert ev.short_name in md
-        assert "Prev" in md and "Est" in md
+        assert short_label(ev.short_name) in md
+        assert "est " in md or "no estimate" in md
+        assert "prev " in md
 
 
 def test_schedule_is_chronological_within_day(bundle):
@@ -111,10 +135,12 @@ def test_outlook_contains_required_sections(bundle):
     outlook = build_weekly_outlook(WEEK, macro_an, unlock_an, macro, unlocks)
     md = outlook.to_markdown(week_display(WEEK))
     for section in ("A. Macro Environment", "B. Cryptocurrency Supply Events",
-                    "C. Bitcoin Outlook", "D. Overall Risk Environment"):
+                    "C. BTC Transmission Channels", "D. Measured Week Profile"):
         assert section in md
-    assert "Weekly fundamental bias" in md
-    assert outlook.risk_regime.split()[0] in {"RISK-ON", "RISK-OFF", "MIXED", "NEUTRAL"}
+    assert "Week profile" in md
+    # the week profile is a set of counts, not a directional state label
+    assert "release(s)" in outlook.risk_regime
+    assert outlook.risk_regime.split()[0].isdigit()
 
 
 def test_outlook_states_it_is_not_a_trading_signal(bundle):

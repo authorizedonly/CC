@@ -1,183 +1,176 @@
 # MAINFRAME | FUNDAMENTAL ANALYSIS
-**Week:** NOV 2026 — W48  
-**Period:** 23 Nov — 29 Nov 2026  
-**Timezone:** WIB (UTC+7)  
-**Scope:** Interpretation only — all source data is in the weekly schedule and source manifest.
+
+NOV 2026 — W48 · 23 Nov — 29 Nov 2026 · WIB (UTC+7)
+
+Interpretation only. Every number below is in the weekly schedule and the source manifest.
 
 ---
 
 ## Token Unlocks
 
-### [UNLOCK] MON Token Unlock — 144.65% of Circulating Supply
-**Bias:** BEARISH — Individual Token — HIGH CONFIDENCE  
-**When:** TUE, 24 NOV 12:48 WIB  
-**Size:** Amount 17.11B MON · ≈$236.82M · 144.65% of circulating supply  
-**Source quality:** CROSS-CHECKED
+_Every unlock below changes only its own token's float; none is a BTC input, and none transmits to another cap table._
 
-Potential high supply overhang: the tranche adds 17.11B MON (~$236.82M), meaningful relative to both circulating supply and the token's own traded liquidity. Releases 144.7% of circulating supply in one event; value equals 14.5x 24h volume, so absorption needs several sessions; recipients are insiders (team/investors/treasury). Against roughly $16.35M of daily traded value, absorbing the release at current liquidity would take more than a single session. Recipients are team, investors, category labs treasury; whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC.
+### MON — 144.65% of float
+`TUE, 24 NOV 12:48 WIB` · Team, Investors, Category Labs Treasury · **Extreme** · HIGH CONFIDENCE  
+`17.11B MON · $236.82M · 144.65% of float` · CROSS-CHECKED  
 
-> **Provider discrepancy:** DefiLlama reports 17.105b MON / 144.65% of float. Coin Edition (via COINOTAG) reports ~16.8b MON / 32.8% of circulating and 140.46% of market cap. The percentages differ because the circulating-supply denominators differ between providers. DefiLlama's own denominator (11.825b) is used and stated.
+The tranche is 1.4x the entire float that exists today, so there is no absorption path that leaves the cap table unchanged. Every recipient is an insider.
 
-### [UNLOCK] HUMA Token Unlock — 26.47% of Circulating Supply
-**Bias:** BEARISH — Individual Token — HIGH CONFIDENCE  
-**When:** THU, 26 NOV  
-**Size:** Amount 458.8M HUMA · ≈$13.80M · 26.47% of circulating supply · 4.59% of total supply  
-**Source quality:** SINGLE-SOURCE
+> Providers disagree on MON's figures — full comparison in the source manifest.
 
-Potential high supply overhang: the tranche adds 458.8M HUMA (~$13.80M), meaningful relative to both circulating supply and the token's own traded liquidity. Releases 26.5% of circulating supply in one event; value is 2.3x 24h volume; recipients are insiders (team/investors/treasury). Against roughly $6.04M of daily traded value, absorbing the release at current liquidity would take more than a single session. Recipients are team, advisors and major investors (first insider cliff); whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC.
+### HUMA — 26.47% of float
+`THU, 26 NOV` · Team, advisors and major investors (first insider cliff) · **High** · MODERATE CONFIDENCE  
+`458.8M HUMA · $13.80M · 26.47% of float · 4.59% of total` · SINGLE-SOURCE  
 
-> **Provider discrepancy:** Material. Aggregators disagree by a wide margin: 332.5M (Ricosworks governance note), 458.77M / 4.59% of total supply (Dropstab), ~605M / ~17% of circulating (Phemex, CoinMarketCap AI). The 458.77M figure is used because both numerator AND total-supply denominator are stated, giving a reproducible 4.59%. Circulating-supply percentage is therefore marked DATA_UNAVAILABLE rather than guessed.
+First insider cliff, already postponed once from May. Six months of anticipation means positioning had time to build.
 
-### [UNLOCK] H Token Unlock — 11.76% of Circulating Supply
-**Bias:** BEARISH — Individual Token — HIGH CONFIDENCE  
-**When:** MON, 23 NOV  
-**Size:** Amount 254.0M H · ≈$3.90M · 11.76% of circulating supply · 2.54% of total supply  
-**Source quality:** SINGLE-SOURCE
+> Providers disagree on HUMA's figures — full comparison in the source manifest.
 
-Potential high supply overhang: the tranche adds 254.0M H (~$3.90M), meaningful relative to both circulating supply and the token's own traded liquidity. Releases 11.8% of circulating supply in one event; value is 1.0x 24h volume; recipients are insiders (team/investors/treasury). Against roughly $3.82M of daily traded value, absorbing the release at current liquidity would take more than a single session. Recipients are team, ecosystem fund, investors, identity verification rewards; whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC.
+### H — 11.76% of float
+`MON, 23 NOV` · Team, Ecosystem Fund, Investors, Identity Verification Rewards · **High** · MODERATE CONFIDENCE  
+`254.0M H · $3.90M · 11.76% of float · 2.54% of total` · SINGLE-SOURCE  
 
-> **Provider discrepancy:** KuCoin Research quoted 292.86M H (13.81% of circulating) for the same November event, versus DefiLlama's 253.97M H (11.76%). DefiLlama is used because its denominator is stated explicitly. The discrepancy is recorded, not averaged away.
+Large as a share of float, small in dollars. Daily volume already runs near $3.8M, roughly the size of the tranche, so liquidity alone can clear it inside a session.
 
-### [UNLOCK] KNTQ Token Unlock — 4.04% of Circulating Supply
-**Bias:** CAUTIOUS — Individual Token — MODERATE CONFIDENCE  
-**When:** FRI, 27 NOV  
-**Size:** Amount 12.9M KNTQ · ≈$7.25M · 4.04% of circulating supply · 1.29% of total supply  
-**Source quality:** SINGLE-SOURCE
+> Providers disagree on H's figures — full comparison in the source manifest.
 
-Moderate supply increase: the tranche adds 12.9M KNTQ (~$7.25M), large enough to require absorption but not extreme relative to float. Releases 4.04% of circulating supply; value is 1.2x 24h volume; recipients are insiders (team/investors/treasury). Against roughly $6.10M of daily traded value, absorbing the release at current liquidity would take more than a single session. Recipients are core contributors, investors; whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC.
+### KNTQ — 4.04% of float
+`FRI, 27 NOV` · Core Contributors, Investors · **Moderate** · MODERATE CONFIDENCE  
+`12.9M KNTQ · $7.25M · 4.04% of float · 1.29% of total` · SINGLE-SOURCE  
 
-> **Provider discrepancy:** DefiLlama's own table lists KNTQ 4.04% of float with a countdown landing 8 days after 19 Nov, i.e. 27 Nov; the calendar page gives 12,916,667 KNTQ = 4.04% of 319.6M circulating. Consistent.
+A recurring monthly step rather than a one-off cliff: the same 12.9M released before and releases again in December. Predictable cadence reduces surprise, not supply.
 
-### [UNLOCK] XPL Token Unlock — 2.92% of Circulating Supply
-**Bias:** CAUTIOUS — Individual Token — MODERATE CONFIDENCE  
-**When:** WED, 25 NOV 09:46 WIB  
-**Size:** Amount 138.9M XPL · ≈$6.51M · 2.92% of circulating supply  
-**Source quality:** SINGLE-SOURCE
+> Providers disagree on KNTQ's figures — full comparison in the source manifest.
 
-Moderate supply increase: the tranche adds 138.9M XPL (~$6.51M), large enough to require absorption but not extreme relative to float. Releases 2.92% of circulating supply; value is only 0.27x 24h volume; recipients are insiders (team/investors/treasury). Against roughly $24.43M of daily traded value, the tranche is small enough that liquidity alone does not force a distressed reaction. Recipients are team and investors; whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC.
+### XPL — 2.92% of float
+`WED, 25 NOV 09:46 WIB` · Team and Investors · **Moderate** · MODERATE CONFIDENCE  
+`138.9M XPL · $6.51M · 2.92% of float` · SINGLE-SOURCE  
 
-### [UNLOCK] FF Token Unlock — 2.24% of Circulating Supply
-**Bias:** NEUTRAL — Individual Token — MODERATE CONFIDENCE  
-**When:** SUN, 29 NOV 05:21 WIB  
-**Size:** Amount 75.0M FF · ≈$6.70M · 2.24% of circulating supply · 0.75% of total supply  
-**Source quality:** SINGLE-SOURCE
+Team and investor portion of a same-minute pair. This tranche alone is 1.39% of supply (2.92% of float); the last change this addressable group produced was the public sale allocation.
 
-Low supply impact: the tranche adds 75.0M FF (~$6.70M), small relative to float or spread over a linear schedule. Releases 2.24% of circulating supply; value is only 0.94x 24h volume; recipients are ecosystem/community allocations, which are less likely to be sold immediately. Against roughly $7.14M of daily traded value, the tranche is small enough that liquidity alone does not force a distressed reaction. Recipients are ecosystem; whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC.
+### FF — 2.24% of float
+`SUN, 29 NOV 05:21 WIB` · Ecosystem · **Moderate** · MODERATE CONFIDENCE  
+`75.0M FF · $6.70M · 2.24% of float · 0.75% of total` · SINGLE-SOURCE  
 
-> **Provider discrepancy:** Aggregators disagree again: 75.0M / 2.24% of float at 22:21 UTC on 28 Nov (bullishmarketcap), a second 128.1M / 3.83% tranche at 07:27 UTC on 29 Nov, versus 135M / 3.81% (MrNasDog) and 208.86M / 2.1% of total supply (CoinGecko). The 75.0M tranche is used because it states amount, float percentage and timestamp together.
+Smallest supply impact of the week by recipient type. The allocation is ecosystem, and the team/investor portion is staked for three months, so most of it does not reach tradeable float on day one.
 
-### [UNLOCK] XPL Token Unlock — 1.87% of Circulating Supply
-**Bias:** NEUTRAL — Individual Token — MODERATE CONFIDENCE  
-**When:** WED, 25 NOV 09:46 WIB  
-**Size:** Amount 88.9M XPL · ≈$4.17M · 1.87% of circulating supply  
-**Source quality:** SINGLE-SOURCE
+> Providers disagree on FF's figures — full comparison in the source manifest.
 
-Low supply impact: the tranche adds 88.9M XPL (~$4.17M), small relative to float or spread over a linear schedule. Releases 1.87% of circulating supply; value is only 0.17x 24h volume; recipients are ecosystem/community allocations, which are less likely to be sold immediately. Against roughly $24.43M of daily traded value, the tranche is small enough that liquidity alone does not force a distressed reaction. Recipients are ecosystem & growth; whether they distribute or hold is the swing factor, and the schedule alone does not prove selling. Impact is token-specific and should not be generalised to BTC.
+### XPL — 1.87% of float
+`WED, 25 NOV 09:46 WIB` · Ecosystem & Growth · **Low** · MODERATE CONFIDENCE  
+`88.9M XPL · $4.17M · 1.87% of float` · SINGLE-SOURCE  
 
-> **Provider discrepancy:** A separate 69.44M XPL Team + 69.44M XPL Investors tranche shares the same 25 Nov 02:46 UTC timestamp (6.51m USD, 2.92% of float). Both are listed as separate cards rather than merged, because recipients differ.
+Ecosystem side of the same-minute pair; combined dilution across both tranches is about 4.8% of float rather than either headline figure. Daily volume is roughly $24M against $10.7M combined — mechanically clearable, but the concentration into one timestamp is what stands out.
+
+> Providers disagree on XPL's figures — full comparison in the source manifest.
 
 ## Macroeconomic Events
 
-### Euro Area S&P Global Composite PMI (Flash) — Forecast 51.5
-**Bias:** CONDITIONAL — MODERATE CONFIDENCE  
-**When:** MON, 23 NOV 15:00 WIB · Euro Area · Importance MEDIUM  
-**Values:** Prev 51.7 → Est 51.5 (index)  
-**Source quality:** SINGLE-SOURCE
+_FED 1 · INFL 2 · JOBS 1 · GROWTH 4 · HOUSING 1 · SURVEY 1_
 
-Consensus of 51.5 is lower than the previous 51.7 (0.4% lower on the prior print), which means the market has already positioned for a softer outcome. PMI transmits through the 50 expansion line and through its price and employment sub-components, which carry more information than the headline. Growth data cut both ways: strength supports yields, weakness supports easing but can turn into risk-off.
+### FED · 1 release
 
-### Euro Area HCOB Manufacturing PMI (Flash) — Forecast N/A (Prev 52.7)
-**Bias:** CONDITIONAL — MODERATE CONFIDENCE  
-**When:** MON, 23 NOV 15:00 WIB · Euro Area · Importance MEDIUM  
-**Values:** Prev 52.7 → Est N/A (index)  
-**Source quality:** SINGLE-SOURCE
+#### Federal Reserve Beige Book — consensus not published; no prior reading
+`THU, 26 NOV 02:00 WIB` · United States · **HIGH VARIANCE** · LOW CONFIDENCE  
+`prev N/A` → `no estimate published` · CROSS-CHECKED  
 
-No consensus was published, so the only anchor is the previous reading of 52.7; treat the reaction as surprise-driven. PMI transmits through the 50 expansion line and through its price and employment sub-components, which carry more information than the headline. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.
+Fed Beige Book has neither a prior reading nor a consensus, so it cannot be measured against expectations at all.
 
-### US Conference Board Consumer Confidence — Forecast N/A (Prev 91.7)
-**Bias:** CONDITIONAL — MODERATE CONFIDENCE  
-**When:** TUE, 24 NOV 22:00 WIB · United States · Importance MEDIUM  
-**Values:** Prev 91.7 → Est N/A (index)  
-**Source quality:** SINGLE-SOURCE
+> Qualitative survey; no consensus number exists
 
-No consensus was published, so the only anchor is the previous reading of 91.7; treat the reaction as surprise-driven. Confidence surveys lead consumption with mixed reliability; the expectations sub-index has been the more informative component than the headline. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.
+**Channels:** below → Hawkish content: the input is real yields and the USD; above → Dovish content: the input is the expected liquidity path.
 
-> **Note:** Econvitals flags the Nov date with an asterisk: it follows the usual schedule (last Tuesday of the month) but was not yet confirmed by the publisher at compile time.
+### INFL · 2 releases
 
-### US PCE Price Index (Core, YoY) — Forecast N/A (Prev 3.1%)
-**Bias:** CONDITIONAL — MODERATE CONFIDENCE  
-**When:** WED, 25 NOV 20:30 WIB · United States · Importance HIGH  
-**Values:** Prev 3.1% → Est N/A (%)  
-**Source quality:** SINGLE-SOURCE
+#### US PCE Price Index (Core, YoY) — consensus not published (prior 3.1%)
+`WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
+`prev 3.1%` → `no estimate published` · SINGLE-SOURCE  
 
-No consensus was published, so the only anchor is the previous reading of 3.1%; treat the reaction as surprise-driven. PCE lands alongside personal income and spending, and is watched because it is the Fed's target measure rather than a market proxy for inflation. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.
+The 3.1% prior reading is the sole reference for US Core PCE — no consensus was published for this print.
 
-**Scenario framework**
-1. Below consensus: reduces the expected rate path, typically softer DXY and yields, generally supportive for BTC.
-2. In line: positioning and the surrounding growth data dominate, so expect a muted initial move.
-3. Above consensus: revives policy-hold expectations, pressuring duration and risk assets; this is the bearish BTC path, though an overshoot driven by a single volatile component is discounted faster than a broad-based one.
+> Fed's target inflation measure; core services is the sticky part
 
-> **Note:** No consensus core-PCE figure was published at the cited provider. Other calendars listed a headline 0.5% m/m previous figure only.
+**Channels:** below → front-end yields; above → an overshoot driven by one volatile component is discounted faster than a broad-based one.
 
-### US GDP (Second Estimate, Q3 2026) — Forecast 3.4%
-**Bias:** CONDITIONAL — HIGH CONFIDENCE  
-**When:** WED, 25 NOV 20:30 WIB · United States · Importance HIGH  
-**Values:** Prev 3.4% → Est 3.4% (%)  
-**Source quality:** CROSS-CHECKED
+> Note on US Core PCE: see the source manifest.
 
-Consensus of 3.4% is unchanged from the previous 3.4%, so the market expects little change and the risk sits in the deviation. A second GDP estimate mostly matters through revisions to the growth mix: an upward revision driven by inventories is not the same signal as one driven by final demand. Growth data cut both ways: strength supports yields, weakness supports easing but can turn into risk-off.
+#### US PCE Price Index (Headline, YoY) — consensus not published (prior 3.6%)
+`WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
+`prev 3.6%` → `no estimate published` · SINGLE-SOURCE  
 
-**Scenario framework**
-1. Above consensus: supports growth expectations and typically lifts yields; whether BTC benefits depends on whether the move is read as reacceleration or as a delay to easing.
-2. In line: sub-components and prior revisions matter more than the headline.
-3. Below consensus: softer growth lowers yields and can support the rate-cut story, but sustained deterioration eventually turns this into a risk-off transmission instead.
+No bar was published for US PCE; treat 3.6% as the reference point and the print as a surprise.
 
-### US Initial Jobless Claims — Forecast N/A (Prev 200K)
-**Bias:** CONDITIONAL — MODERATE CONFIDENCE  
-**When:** WED, 25 NOV 20:30 WIB · United States · Importance MEDIUM  
-**Values:** Prev 200K → Est N/A (K)  
-**Source quality:** SINGLE-SOURCE
+> Broader inflation print; matters through its gap to core
 
-No consensus was published, so the only anchor is the previous reading of 200K; treat the reaction as surprise-driven. Weekly claims are the highest-frequency labour-market series, so they set the tone for the following week's payroll positioning rather than a durable trend. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.
+### JOBS · 1 release
 
-> **Note:** Normally a Thursday release; moved to Wednesday 25 Nov for Thanksgiving.
+#### US Initial Jobless Claims — consensus not published (prior 200K)
+`WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
+`prev 200K` → `no estimate published` · SINGLE-SOURCE  
 
-### US PCE Price Index (Headline, YoY) — Forecast N/A (Prev 3.6%)
-**Bias:** CONDITIONAL — MODERATE CONFIDENCE  
-**When:** WED, 25 NOV 20:30 WIB · United States · Importance MEDIUM  
-**Values:** Prev 3.6% → Est N/A (%)  
-**Source quality:** SINGLE-SOURCE
+Jobless Claims arrives unmeasured against expectations; 200K is the last published reading.
 
-No consensus was published, so the only anchor is the previous reading of 3.6%; treat the reaction as surprise-driven. PCE lands alongside personal income and spending, and is watched because it is the Fed's target measure rather than a market proxy for inflation. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.
+> Highest-frequency labour read; one week is noise
 
-### US Durable Goods Orders (MoM) — Forecast N/A (Prev 1.9%)
-**Bias:** CONDITIONAL — MODERATE CONFIDENCE  
-**When:** WED, 25 NOV 20:30 WIB · United States · Importance LOW  
-**Values:** Prev 1.9% → Est N/A (%)  
-**Source quality:** SINGLE-SOURCE
+> Note on Jobless Claims: see the source manifest.
 
-No consensus was published, so the only anchor is the previous reading of 1.9%; treat the reaction as surprise-driven. Headline durable goods are distorted by aircraft orders; the non-defence capital goods ex-aircraft series is what carries through to investment expectations and yields. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.
+### GROWTH · 4 releases
 
-### US New Home Sales — Forecast N/A (Prev 676K)
-**Bias:** CONDITIONAL — MODERATE CONFIDENCE  
-**When:** WED, 25 NOV 22:00 WIB · United States · Importance LOW  
-**Values:** Prev 676K → Est N/A (K)  
-**Source quality:** SINGLE-SOURCE
+#### Euro Area S&P Global Composite PMI (Flash) — consensus 51.5
+`MON, 23 NOV 15:00 WIB` · Euro Area · **ROUTINE** · MODERATE CONFIDENCE  
+`prev 51.7` → `est 51.5` · SINGLE-SOURCE  
 
-No consensus was published, so the only anchor is the previous reading of 676K; treat the reaction as surprise-driven. New home sales are a small, noisy, revision-prone series, so the market usually treats them as context rather than a catalyst. No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.
+The comparison that matters is the print against the 51.5 consensus, not against the 51.7 prior reading.
 
-### Federal Reserve Beige Book — No numeric consensus
-**Bias:** VOLATILITY RISK — LOW CONFIDENCE  
-**When:** THU, 26 NOV 02:00 WIB · United States · Importance HIGH  
-**Values:** Prev N/A → Est N/A  
-**Source quality:** CROSS-CHECKED
+> 50 is the expansion line; both prints sit above it
 
-Neither a previous print nor a consensus figure is published for this release. The Beige Book is qualitative, so it shifts narrative around regional labour demand and pricing power ahead of the December FOMC rather than printing a numberable surprise. Qualitative release: no consensus to beat, so the risk is narrative repricing, not a surprise print.
+#### Euro Area HCOB Manufacturing PMI (Flash) — consensus not published (prior 52.7)
+`MON, 23 NOV 15:00 WIB` · Euro Area · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
+`prev 52.7` → `no estimate published` · SINGLE-SOURCE  
 
-**Scenario framework**
-1. Hawkish content: pushes real yields and USD higher, compressing the liquidity premium that BTC has historically traded on.
-2. Neutral content: the calendar's other releases take over as the driver.
-3. Dovish content: improves liquidity expectations; this is usually the cleanest tailwind channel for crypto risk appetite.
+EA Mfg.
+
+> Leads the goods cycle; no consensus published
+
+#### US GDP (Second Estimate, Q3 2026) — consensus 3.4%
+`WED, 25 NOV 20:30 WIB` · United States · **ROUTINE** · HIGH CONFIDENCE  
+`prev 3.4%` → `est 3.4%` · CROSS-CHECKED  
+
+Consensus repeats the 3.4% prior reading, so only a departure from that level is new information.
+
+> Second estimate; the composition revision carries the news
+
+**Channels:** below → Above consensus: read as growth reacceleration, the input is the front end of the curve; above → Below consensus: read as slowing growth, the input is the expected policy path rather than the activity level itself.
+
+#### US Durable Goods Orders (MoM) — consensus not published (prior 1.9%)
+`WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
+`prev 1.9%` → `no estimate published` · SINGLE-SOURCE  
+
+Durable Goods goes to print with no published consensus; the 1.9% prior reading is the only bar to measure it against.
+
+> Aircraft-distorted headline; core capex is the real read
+
+### HOUSING · 1 release
+
+#### US New Home Sales — consensus not published (prior 676K)
+`WED, 25 NOV 22:00 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
+`prev 676K` → `no estimate published` · SINGLE-SOURCE  
+
+Nothing to beat here: New Home Sales has no consensus, so the 676K prior reading does the work of one.
+
+> Rate-sensitivity read; small sample, heavily revised
+
+### SURVEY · 1 release
+
+#### US Conference Board Consumer Confidence — consensus not published (prior 91.7)
+`TUE, 24 NOV 22:00 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
+`prev 91.7` → `no estimate published` · SINGLE-SOURCE  
+
+Nothing to beat here: CB Confidence has no consensus, so the 91.7 prior reading does the work of one.
+
+> Expectations sub-index is the forward-looking half
+
+> Note on CB Confidence: see the source manifest.
 
 ## Data Quality Notes
 
