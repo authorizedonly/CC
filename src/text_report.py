@@ -277,7 +277,8 @@ def build_analysis_markdown(week: Week,
         "",
         f"{week_display(week)} · {week.monday:%d %b} — {week.sunday:%d %b %Y} · WIB (UTC+7)",
         "",
-        "Interpretation only. Every number below is in the weekly schedule and the source manifest.",
+        "Interpretation only. Every number below is in the weekly schedule; "
+        "per-event provenance and provider discrepancies are in the source manifest.",
         "",
         "---",
         "",
@@ -310,11 +311,10 @@ def build_analysis_markdown(week: Week,
             lines.append("")
             from .tone import concise
             lines.append(concise(a.body, 2))
-            if u.provenance.discrepancy:
-                # The full comparison lives in the source manifest; repeating a
-                # paragraph here doubled the read time of the document.
-                lines.append("")
-                lines.append(f"> Providers disagree on {u.token_symbol}'s figures — full comparison in the source manifest.")
+            # There is deliberately no per-token provenance note here. Repeating
+            # "see the source manifest" once per event added three lines of pure
+            # boilerplate to a fourteen-event week and no information; the header
+            # says it once, and the manifest holds the comparison.
             lines.append("")
 
     # Grouped by category, in the same order as the schedule card, so the two
@@ -377,17 +377,12 @@ def build_analysis_markdown(week: Week,
             # / above), differing only in which channel they name. Printing the
             # boilerplate ten times was the main reason the document felt padded;
             # the channel, which is the part that varies, is kept.
-            above = _scenario_channel(a.scenarios, 3)
-            below = _scenario_channel(a.scenarios, 1)
-            if above and below and above != below:
+            summary = channel_summary(a.scenarios)
+            if summary:
                 lines.append("")
-                lines.append(f"**Channels:** below → {below}; above → {above}.")
-            elif above:
-                lines.append("")
-                lines.append(f"**Channel:** {above}.")
-            if ev.provenance.discrepancy:
-                lines.append("")
-                lines.append(f"> Note on {ev.short_name}: see the source manifest.")
+                lines.append(f"**Channels:** {summary}.")
+            # Same rule as the unlock section: one pointer in the header, not one
+            # per event.
             lines.append("")
 
     if findings:
@@ -441,19 +436,65 @@ def _atoms(lines: list[str]) -> list[list[str]]:
     return out
 
 
-def _scenario_channel(scenarios: Sequence[str], which: int) -> str:
-    """Pull the mechanism out of a scenario sentence.
+#: Scenario labels as the analysis layer writes them, mapped to the direction
+#: they describe. Matching on the text is the whole point: scenario order is NOT
+#: stable. GDP Q3 lists above-consensus first, and the Beige Book uses
+#: Hawkish/Neutral/Dovish instead of above/in-line/below. Indexing by position
+#: therefore labelled the GDP scenario "below -> Above consensus" and swapped
+#: Hawkish for Dovish.
+_SCENARIO_DIRECTION = (
+    ("above", ("above consensus", "above expectation")),
+    ("below", ("below consensus", "below expectation")),
+    ("hawkish", ("hawkish",)),
+    ("dovish", ("dovish",)),
+    ("inline", ("in line", "in-line", "neutral")),
+)
 
-    A scenario reads "Below consensus: the expected policy path moves lower; the
-    input is front-end yields." — the clause after the last semicolon is the
-    channel, and it is the only part that differs between events.
+#: Which directions are worth printing, in reading order. `inline` is omitted:
+#: it says "nothing directional happened", which the reader can infer.
+_CHANNEL_ORDER = ("below", "above", "hawkish", "dovish")
+
+
+def _scenario_direction(scenario: str) -> str:
+    lowered = scenario.lower()
+    for direction, needles in _SCENARIO_DIRECTION:
+        if any(n in lowered for n in needles):
+            return direction
+    return ""
+
+
+def _scenario_channel(scenarios: Sequence[str], direction: str) -> str:
+    """The transmission channel for one scenario direction.
+
+    Returns the clause after the semicolon — "the input is front-end yields" ->
+    "front-end yields" — because that is the part that differs between events.
     """
-    if not scenarios or which > len(scenarios):
-        return ""
-    text = scenarios[which - 1]
-    tail = text.split(";")[-1].strip()
-    tail = re.sub(r"^the input is\s+", "", tail, flags=re.I)
-    return tail.rstrip(".").strip()
+    for scenario in scenarios:
+        if _scenario_direction(scenario) != direction:
+            continue
+        # Drop the label the analysis layer puts in front ("Below consensus:",
+        # "Hawkish content:") before looking for the channel clause.
+        body = scenario.split(":", 1)[1] if ":" in scenario else scenario
+        # The clause after the semicolon is the channel when there is one;
+        # otherwise the remainder after any "read as ..." gloss is.
+        tail = body.split(";")[-1] if ";" in body else body
+        tail = re.sub(r"^\s*read as [^,]+,", "", tail.strip(), flags=re.I)
+        tail = re.sub(r"^the input is\s+", "", tail.strip(), flags=re.I)
+        return tail.rstrip(". ").strip()
+    return ""
+
+
+def channel_summary(scenarios: Sequence[str]) -> str:
+    """One line of channels, or empty when the scenarios carry no direction.
+
+    Example: `below -> front-end yields; above -> the expected policy path`.
+    """
+    parts = []
+    for direction in _CHANNEL_ORDER:
+        channel = _scenario_channel(scenarios, direction)
+        if channel:
+            parts.append(f"{direction} → {channel}")
+    return "; ".join(parts)
 
 
 def _append_block(body: list[str], block: list[str]) -> list[str]:
@@ -598,8 +639,33 @@ def split_schedule_for_discord(markdown: str, limit: int = DISCORD_SAFE_LIMIT,
 
 
 def _wrap_hard(line: str, width: int) -> list[str]:
-    """Break one indivisible line into pieces of at most `width` characters."""
-    return [line[i:i + width] for i in range(0, len(line), width)] or [""]
+    """Break an over-long line at word boundaries, never mid-word.
+
+    Only reached for a line that cannot be sent whole. Cutting at exactly
+    `width` characters is what produced "slower-m / oving" and "Compo / site" in
+    the old output: the split landed inside a word, and Discord then rendered the
+    fragment as if it were a line break. Breaking at the last space before the
+    limit keeps every word intact; a single word longer than `width` is the only
+    case that still has to be cut.
+    """
+    words = line.split(" ")
+    out: list[str] = []
+    current = ""
+    for word in words:
+        candidate = word if not current else f"{current} {word}"
+        if len(candidate) <= width:
+            current = candidate
+            continue
+        if current:
+            out.append(current)
+        # A single word wider than the budget: no space to break on, so cut it.
+        while len(word) > width:
+            out.append(word[:width])
+            word = word[width:]
+        current = word
+    if current:
+        out.append(current)
+    return out or [""]
 
 
 def chunk_for_discord(text: str, limit: int = DISCORD_SAFE_LIMIT) -> list[str]:

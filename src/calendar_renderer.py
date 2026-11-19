@@ -123,7 +123,7 @@ def _val(v: Optional[str]) -> str:
 
 #: Trader shorthand for the PNG row. The card is one text line wide, so the
 #: official title never fits; the analysis document carries the full name.
-from .tone import SHORT_LABEL, short_gloss  # noqa: E402
+from .tone import SHORT_LABEL, png_gloss  # noqa: E402
 
 
 def macro_to_card(ev: MacroEvent) -> Card:
@@ -138,7 +138,7 @@ def macro_to_card(ev: MacroEvent) -> Card:
         time=("TBA" if not ev.time_known else ev.time_wib),
         title=SHORT_LABEL.get(ev.short_name, ev.short_name),
         values=f"prev {_val(ev.previous)} · est {est}",
-        detail=short_gloss(ev.short_name),
+        detail=png_gloss(ev.short_name),
         country_code=ev.country_code,
         importance=ev.importance,
         category=classify_event(ev),
@@ -327,18 +327,31 @@ class CalendarRenderer:
         # truncated; the gloss is the only field allowed to disappear, and it is
         # dropped rather than clipped — "(11." at the panel edge is worse than no
         # gloss at all.
+        # Issuing country, as a flag: the event name alone does not say where the
+        # release comes from, and reading "Core PCE" without knowing it is a US
+        # print is a gap. Unlocks have no country, so they get no flag.
+        flag_w = 0
+        if card.country_code and not narrow:
+            self._flag(draw, left, y + (height - 17) // 2, card.country_code, w=26, h=17)
+            flag_w = 34
+
         time_w = 0
         if card.time:
             time_w = self._width(draw, card.time, s_time, "medium") + 14
-            self._txt(draw, (left, baseline + 3), card.time, s_time, "medium", COL_TEXT_DIM)
+            self._txt(draw, (left + flag_w, baseline + 3), card.time, s_time, "medium",
+                      COL_TEXT_DIM)
 
-        label_x = left + time_w
+        label_x = left + flag_w + time_w
         max_label = int(avail * (0.30 if narrow else 0.26))
         label, s_title = self._fit(draw, card.title, s_title, "semibold", max_label)
         label_w = self._width(draw, label, s_title, "semibold") + 16
         self._txt(draw, (label_x, baseline), label, s_title, "semibold", COL_TEXT)
 
         val_x = label_x + label_w
+        # The label shrank to its drawn width, so the space the gloss gets must be
+        # measured from where the label actually ends — reusing the label's budget
+        # rather than its width under-reserved by up to a third of the panel and
+        # silently dropped every gloss on a row with a flag.
         value_w = self._width(draw, card.values, s_val, "regular")
         room_for_gloss = right - (val_x + value_w) - 12
 
@@ -348,7 +361,7 @@ class CalendarRenderer:
             want = self._width(draw, f"({gloss})", s_val, "regular")
             if want <= room_for_gloss:
                 gloss_w = want + 8
-            elif room_for_gloss >= 130:
+            elif room_for_gloss >= 110:
                 gloss_w = room_for_gloss          # long gloss: truncate with an ellipsis
             # else: no room — omit entirely rather than print a stub
         if gloss_w:
@@ -361,7 +374,7 @@ class CalendarRenderer:
         # The value pair is fitted only into space that is actually free, so it
         # never runs underneath the gloss.
         values, s_val = self._fit(draw, card.values, s_val, "regular",
-                                  max(80, avail - time_w - label_w - gloss_w - 10))
+                                  max(80, avail - flag_w - time_w - label_w - gloss_w - 10))
         colour = COL_EMERALD_SOFT if card.kind == "unlock" else COL_TEXT_MUTED
         self._txt(draw, (val_x, baseline + 2), values, s_val, "regular", colour)
         return y + height

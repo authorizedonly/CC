@@ -2,7 +2,7 @@
 
 NOV 2026 — W48 · 23 Nov — 29 Nov 2026 · WIB (UTC+7)
 
-Interpretation only. Every number below is in the weekly schedule and the source manifest.
+Interpretation only. Every number below is in the weekly schedule; per-event provenance and provider discrepancies are in the source manifest.
 
 ---
 
@@ -16,15 +16,11 @@ _Every unlock below changes only its own token's float; none is a BTC input, and
 
 The tranche is 1.4x the entire float that exists today, so there is no absorption path that leaves the cap table unchanged. Every recipient is an insider.
 
-> Providers disagree on MON's figures — full comparison in the source manifest.
-
 ### HUMA — 26.47% of float
 `THU, 26 NOV` · Team, advisors and major investors (first insider cliff) · **High** · MODERATE CONFIDENCE  
 `458.8M HUMA · $13.80M · 26.47% of float · 4.59% of total` · SINGLE-SOURCE  
 
 First insider cliff, already postponed once from May. Six months of anticipation means positioning had time to build.
-
-> Providers disagree on HUMA's figures — full comparison in the source manifest.
 
 ### H — 11.76% of float
 `MON, 23 NOV` · Team, Ecosystem Fund, Investors, Identity Verification Rewards · **High** · MODERATE CONFIDENCE  
@@ -32,15 +28,11 @@ First insider cliff, already postponed once from May. Six months of anticipation
 
 Large as a share of float, small in dollars. Daily volume already runs near $3.8M, roughly the size of the tranche, so liquidity alone can clear it inside a session.
 
-> Providers disagree on H's figures — full comparison in the source manifest.
-
 ### KNTQ — 4.04% of float
 `FRI, 27 NOV` · Core Contributors, Investors · **Moderate** · MODERATE CONFIDENCE  
 `12.9M KNTQ · $7.25M · 4.04% of float · 1.29% of total` · SINGLE-SOURCE  
 
 A recurring monthly step rather than a one-off cliff: the same 12.9M released before and releases again in December. Predictable cadence reduces surprise, not supply.
-
-> Providers disagree on KNTQ's figures — full comparison in the source manifest.
 
 ### XPL — 2.92% of float
 `WED, 25 NOV 09:46 WIB` · Team and Investors · **Moderate** · MODERATE CONFIDENCE  
@@ -54,15 +46,11 @@ Team and investor portion of a same-minute pair. This tranche alone is 1.39% of 
 
 Smallest supply impact of the week by recipient type. The allocation is ecosystem, and the team/investor portion is staked for three months, so most of it does not reach tradeable float on day one.
 
-> Providers disagree on FF's figures — full comparison in the source manifest.
-
 ### XPL — 1.87% of float
 `WED, 25 NOV 09:46 WIB` · Ecosystem & Growth · **Low** · MODERATE CONFIDENCE  
 `88.9M XPL · $4.17M · 1.87% of float` · SINGLE-SOURCE  
 
 Ecosystem side of the same-minute pair; combined dilution across both tranches is about 4.8% of float rather than either headline figure. Daily volume is roughly $24M against $10.7M combined — mechanically clearable, but the concentration into one timestamp is what stands out.
-
-> Providers disagree on XPL's figures — full comparison in the source manifest.
 
 ## Macroeconomic Events
 
@@ -78,7 +66,7 @@ Fed Beige Book has neither a prior reading nor a consensus, so it cannot be meas
 
 > Qualitative survey; no consensus number exists
 
-**Channels:** below → Hawkish content: the input is real yields and the USD; above → Dovish content: the input is the expected liquidity path.
+**Channels:** hawkish -> real yields and the USD; dovish -> the expected liquidity path.
 
 ### INFL · 2 releases
 
@@ -90,9 +78,7 @@ The 3.1% prior reading is the sole reference for US Core PCE — no consensus wa
 
 > Fed's target inflation measure; core services is the sticky part
 
-**Channels:** below → front-end yields; above → an overshoot driven by one volatile component is discounted faster than a broad-based one.
-
-> Note on US Core PCE: see the source manifest.
+**Channels:** below -> front-end yields; above -> an overshoot driven by one volatile component is discounted faster than a broad-based one.
 
 #### US PCE Price Index (Headline, YoY) — consensus not published (prior 3.6%)
 `WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
@@ -111,8 +97,6 @@ No bar was published for US PCE; treat 3.6% as the reference point and the print
 Jobless Claims arrives unmeasured against expectations; 200K is the last published reading.
 
 > Highest-frequency labour read; one week is noise
-
-> Note on Jobless Claims: see the source manifest.
 
 ### GROWTH · 4 releases
 
@@ -140,7 +124,7 @@ Consensus repeats the 3.4% prior reading, so only a departure from that level is
 
 > Second estimate; the composition revision carries the news
 
-**Channels:** below → Above consensus: read as growth reacceleration, the input is the front end of the curve; above → Below consensus: read as slowing growth, the input is the expected policy path rather than the activity level itself.
+**Channels:** below -> the expected policy path rather than the activity level itself; above -> the front end of the curve.
 
 #### US Durable Goods Orders (MoM) — consensus not published (prior 1.9%)
 `WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
@@ -169,8 +153,6 @@ Nothing to beat here: New Home Sales has no consensus, so the 676K prior reading
 Nothing to beat here: CB Confidence has no consensus, so the 91.7 prior reading does the work of one.
 
 > Expectations sub-index is the forward-looking half
-
-> Note on CB Confidence: see the source manifest.
 
 ## Data Quality Notes
 

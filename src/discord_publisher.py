@@ -183,7 +183,8 @@ class DiscordPublisher:
                 analysis_md: str,
                 outlook_md: str,
                 enabled: bool,
-                schedule_ansi: Optional[str] = None) -> PublishResult:
+                schedule_ansi: Optional[str] = None,
+                digest: Optional[Sequence[str]] = None) -> PublishResult:
         if not enabled:
             return PublishResult(attempted=False, ok=True,
                                  skipped_reason="Publishing disabled (--publish not passed or auto_post=false)")
@@ -201,6 +202,15 @@ class DiscordPublisher:
                 result.image_uploaded = True
                 result.messages_sent += 1
                 time.sleep(self.delay)
+
+            # Two-message digest first: it is what a phone reader actually opens.
+            # The full card (image, ANSI schedule, analysis, outlook) follows as the
+            # record. Both are built from the same events, so they cannot disagree.
+            if digest and self.cfg.get("discord.post_digest", True):
+                for message in digest:
+                    self._send_text(message)
+                    result.messages_sent += 1
+                    time.sleep(self.delay)
 
             # The schedule is a monospace table; splitting it anywhere but on a
             # day boundary would shear its columns, so it uses its own splitter

@@ -50,6 +50,10 @@ ANSI = {
 DEFAULT_COLOR = (198, 204, 210)
 
 FONT_DIR = "/usr/share/fonts/truetype/dejavu"
+#: Emoji need their own font: DejaVu has no glyph for flags or symbols, so the
+#: preview drew tofu boxes and made correct payloads look broken. Bundled rather
+#: than assumed, so the preview is reproducible on any machine.
+EMOJI_FONT = Path(__file__).resolve().parents[1] / "assets" / "fonts" / "NotoEmoji-Regular.ttf"
 ESC_RE = re.compile(r"\x1b\[([0-9;]*)m")
 
 CHAR_W = 13          # DejaVu Sans Mono at size 22 -> 13px advance
@@ -62,6 +66,83 @@ MAX_LINES_PER_IMAGE = 42
 def _font(bold: bool = False) -> ImageFont.FreeTypeFont:
     name = "DejaVuSansMono-Bold.ttf" if bold else "DejaVuSansMono.ttf"
     return ImageFont.truetype(os.path.join(FONT_DIR, name), SIZE)
+
+
+def _emoji_font(size: int) -> ImageFont.FreeTypeFont | None:
+    if not EMOJI_FONT.exists():
+        return None
+    return ImageFont.truetype(str(EMOJI_FONT), size)
+
+
+#: Codepoints that are zero-width or joiners and must not be drawn on their own.
+_INVISIBLE = {0xFE0F, 0xFE0E, 0x200D, 0x20E3}
+
+
+def is_emoji(ch: str) -> bool:
+    cp = ord(ch)
+    return (0x1F000 <= cp <= 0x1FAFF
+            or 0x1F1E6 <= cp <= 0x1F1FF
+            or 0x2600 <= cp <= 0x27BF
+            or cp in (0x26A0, 0x2B50))
+
+
+#: Monochrome flag glyphs for the preview. DejaVu has no flag, and the bundled
+#: Noto Emoji is outline-only with no combined regional-pair glyph, so a regional
+#: pair renders as two letters ("U S"). Drawing the flag from its colours is what
+#: Discord shows and what the PNG card already does.
+FLAG_ART = {
+    "US": ((178, 34, 52), (238, 238, 238), (54, 54, 104)),
+    "EU": ((24, 52, 138), (250, 205, 40), (24, 52, 138)),
+    "UK": ((12, 36, 100), (240, 240, 240), (190, 24, 48)),
+    "JP": ((242, 242, 242), (186, 0, 40), (242, 242, 242)),
+    "CN": ((214, 40, 16), (252, 218, 40), (214, 40, 16)),
+    "ID": ((202, 20, 38), (245, 245, 245), (202, 20, 38)),
+}
+
+
+def _draw_flag(d, x, y, code, w, h):
+    c1, c2, c3 = FLAG_ART.get(code, ((90, 96, 104), (120, 128, 138), (90, 96, 104)))
+    d.rectangle([x, y, x + w, y + h], fill=c1)
+    if code == "US":
+        for i in range(0, h, 4):
+            d.rectangle([x, y + i, x + w, y + min(i + 2, h)], fill=c2)
+        d.rectangle([x, y, x + int(w * 0.44), y + int(h * 0.56)], fill=c3)
+    elif code == "EU":
+        for ang in range(0, 360, 45):
+            import math
+            px = x + w // 2 + int(6 * math.cos(math.radians(ang)))
+            py = y + h // 2 + int(4 * math.sin(math.radians(ang)))
+            d.ellipse([px - 1, py - 1, px + 1, py + 1], fill=c2)
+    elif code == "JP":
+        d.ellipse([x + w // 2 - 4, y + h // 2 - 4, x + w // 2 + 4, y + h // 2 + 4], fill=c2)
+    elif code == "ID":
+        d.rectangle([x, y + h // 2, x + w, y + h], fill=c2)
+    d.rectangle([x, y, x + w, y + h], outline=(100, 106, 114), width=1)
+
+
+#: Regional-indicator pairs that this preview can draw as a flag.
+_FLAG_PAIRS = {
+    "\U0001F1FA\U0001F1F8": "US", "\U0001F1EA\U0001F1FA": "EU",
+    "\U0001F1EC\U0001F1E7": "UK", "\U0001F1EF\U0001F1F5": "JP",
+    "\U0001F1E8\U0001F1F3": "CN", "\U0001F1EE\U0001F1E9": "ID",
+}
+
+
+def split_emoji(text: str) -> list[tuple[str, bool]]:
+    """Chunk text into (piece, is_emoji) runs, folding variation selectors in."""
+    runs: list[tuple[str, bool]] = []
+    buf = ""
+    for ch in text:
+        if ord(ch) in _INVISIBLE:
+            continue
+        flag = is_emoji(ch)
+        if runs and runs[-1][1] == flag:
+            runs[-1] = (runs[-1][0] + ch, flag)
+        else:
+            if buf:
+                buf = ""
+            runs.append((ch, flag))
+    return [(r, f) for r, f in runs if r]
 
 
 def parse_ansi(line: str) -> list[tuple[str, tuple[int, int, int], bool]]:
@@ -219,8 +300,34 @@ def render(messages: list[str], title: str, out: Path, label: str) -> list[Path]
                 x = PAD + 18
                 for text, colour, bold in runs:
                     f = font or _font(bold)
-                    d.text((x, y), text, font=f, fill=colour)
-                    x += len(text) * (f.getlength("M") if size else CHAR_W)
+                    rest = text
+                    while rest:
+                        pair = next((p for p in _FLAG_PAIRS if rest.startswith(p)), None)
+                        if pair:
+                            _draw_flag(d, x, y + 3, _FLAG_PAIRS[pair], 24, 16)
+                            x += 30
+                            rest = rest[len(pair):]
+                            continue
+                        # consume the next emoji (or a run of plain text)
+                        nxt = next((i for i, c in enumerate(rest)
+                                    if i and is_emoji(c) != is_emoji(rest[0])), len(rest))
+                        piece, emoji = rest[:nxt], is_emoji(rest[0])
+                        rest = rest[nxt:]
+                        if emoji:
+                            ef = _emoji_font(size or SIZE)
+                            if ef is not None:
+                                d.text((x, y), piece, font=ef, fill=colour,
+                                       embedded_color=True)
+                                x += ef.getlength(piece)
+                                continue
+                            # No emoji font available: draw a visible placeholder
+                            # rather than tofu, so the preview never looks like a
+                            # corrupted payload.
+                            d.text((x, y), "▯", font=f, fill=colour)
+                            x += CHAR_W
+                            continue
+                        d.text((x, y), piece, font=f, fill=colour)
+                        x += len(piece) * (f.getlength("M") if size else CHAR_W)
             y += height_of(runs, size)
 
         path = out.with_name(f"{out.stem}_{idx}{out.suffix}") if len(pages) > 1 else out
@@ -232,6 +339,8 @@ def render(messages: list[str], title: str, out: Path, label: str) -> list[Path]
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--all", action="store_true", help="also render analysis + outlook")
+    ap.add_argument("--digest", action="store_true",
+                    help="render the two short messages posted before the card")
     args = ap.parse_args()
 
     from src.config import Config
@@ -262,6 +371,15 @@ def main() -> int:
                        "MAINFRAME · FUNDAMENTAL ANALYSIS",
                        out_dir / f"discord_preview_analysis_{stamp}.png",
                        f"NOV 2026 · W{week.iso_week} · as posted to Discord")
+
+    if args.digest or args.all:
+        from src.digest import build_digest
+        msgs = build_digest(week, assets["macro_events"], assets["unlock_events"],
+                            assets["macro_analyses"], assets["unlock_analyses"])
+        for i, msg in enumerate(msgs, 1):
+            made += render([msg], f"MAINFRAME · DIGEST {i}/2",
+                           out_dir / f"discord_digest_{stamp}_{i}.png",
+                           f"{len(msg)} characters · limit 1800")
 
     for p in made:
         print(f"wrote {p}  ({p.stat().st_size / 1024:.0f} KB)")

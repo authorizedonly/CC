@@ -33,6 +33,7 @@
     "channel_id": null,
     "post_image": true,
     "post_schedule": true,
+    "post_digest": true,
     "post_analysis": true,
     "post_outlook": true,
     "max_message_chars": 1900,
