@@ -140,6 +140,10 @@ class CalendarRenderer:
     CARD_H = 152
     CARD_GAP = 15
 
+    #: Below this a densified card loses its values row, so overflow is labelled
+    #: instead of compressed. 152 is the default card height; 118 keeps three rows.
+    MIN_DENSE_CARD_H = 118
+
     def __init__(self, width: int = 2800, height: int = 2100, max_cards_per_day: int = 8):
         self.w = width
         self.h = height
@@ -404,17 +408,32 @@ class CalendarRenderer:
                     mid = (x1 - x0) // 2
                     lx0, lx1 = x0 + 14, x0 + mid - inner_gap // 2
                     rx0, rx1 = x0 + mid + inner_gap // 2, x1 - 14
-                    split = min(len(cards), capacity * 2)
-                    half = (split + 1) // 2
-                    for card in cards[:half]:
-                        y = self._card(draw, lx0, lx1, y, card, self.CARD_H) + self.CARD_GAP
-                    ry = row_top + 50
-                    for card in cards[half:split]:
-                        ry = self._card(draw, rx0, rx1, ry, card, self.CARD_H) + self.CARD_GAP
-                    extra = len(cards) - split
-                    if extra > 0:
-                        self._txt(draw, (rx0 + 4, ry + 2), f"+{extra} more in schedule",
-                                  21, "regular", COL_TEXT_FAINT)
+
+                    # Rows needed if we split evenly across the two sub-columns.
+                    # Cards are compressed to fit rather than dropped: a slightly
+                    # shorter card still reads, a missing event does not exist.
+                    rows = (len(cards) + 1) // 2
+                    span = row_limit - y
+                    card_h = min(self.CARD_H, (span - (rows - 1) * self.CARD_GAP) // rows)
+                    if card_h >= self.MIN_DENSE_CARD_H:
+                        half = rows
+                        for card in cards[:half]:
+                            y = self._card(draw, lx0, lx1, y, card, card_h) + self.CARD_GAP
+                        ry = row_top + 50
+                        for card in cards[half:]:
+                            ry = self._card(draw, rx0, rx1, ry, card, card_h) + self.CARD_GAP
+                    else:
+                        split = capacity * 2
+                        half = (split + 1) // 2
+                        for card in cards[:half]:
+                            y = self._card(draw, lx0, lx1, y, card, self.CARD_H) + self.CARD_GAP
+                        ry = row_top + 50
+                        for card in cards[half:split]:
+                            ry = self._card(draw, rx0, rx1, ry, card, self.CARD_H) + self.CARD_GAP
+                        extra = len(cards) - split
+                        if extra > 0:
+                            self._txt(draw, (rx0 + 4, ry + 2), f"+{extra} more in schedule",
+                                      21, "regular", COL_TEXT_FAINT)
                 else:
                     for card in cards[: self.max_cards]:
                         y = self._card(draw, x0 + 14, x1 - 14, y, card, self.CARD_H) + self.CARD_GAP
