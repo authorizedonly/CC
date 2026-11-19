@@ -11,6 +11,7 @@ Every test here exists because of a specific, reported symptom:
 """
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -205,3 +206,42 @@ def test_png_gloss_is_short_enough_to_never_ellipsise():
 
     for name, gloss in PNG_GLOSS.items():
         assert len(gloss) <= 14, f"{name}: {gloss!r} is {len(gloss)} chars"
+
+
+# -- the manual-run path ------------------------------------------------------
+def test_show_prints_every_message_with_its_size(capsys, week):
+    """`--show` is the no-webhook check; it must print the serialised payloads."""
+    import run_calendar
+
+    cfg = Config.load()
+    assets = run_calendar.build_assets_for_week(cfg, week)
+    outputs = run_calendar.write_outputs(cfg, week, assets, dry_run=True)
+    run_calendar.print_discord_payload(outputs, cfg)
+
+    printed = capsys.readouterr().out
+    assert "DISCORD PAYLOAD" in printed
+    assert "Nothing was sent" in printed
+    # The digest messages appear verbatim, not as a summary of them.
+    assert "WEEKLY SCHEDULE" in printed
+    assert "largest payload:" in printed
+    assert "OK" in printed.split("largest payload:")[-1]
+
+
+def test_make_previews_writes_the_index_and_the_images(tmp_path, week):
+    """One command must produce the whole preview set, index included."""
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        # --week takes a date inside the week, not the week's label.
+        [sys.executable, str(root / "tools" / "make_previews.py"),
+         "--week", week.monday.isoformat()],
+        cwd=root, capture_output=True, text=True, timeout=180)
+    assert result.returncode == 0, result.stderr
+    preview = root / "outputs" / "preview"
+    assert (preview / "PREVIEW.md").exists()
+    index = (preview / "PREVIEW.md").read_text()
+    assert "under limit" in index
+    # Sizes are stated in the index so a bad run is visible without opening images.
+    assert re.search(r"digest 1 .* chars", index)

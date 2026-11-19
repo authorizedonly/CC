@@ -19,12 +19,38 @@ pip install -r requirements.txt          # Pillow only
 
 python run_calendar.py --week next        # generate the next Mon–Sun week
 python run_calendar.py --week 2026-11-23  # generate the week containing that date
-python run_calendar.py --status           # show provider + Discord configuration
-python -m pytest tests -q                 # 85 tests
+python run_calendar.py --week next --show  # print every Discord message + its size
+python run_calendar.py --status            # show provider + Discord configuration
+python tools/make_previews.py --all        # render every output to images
+python -m pytest tests -q                  # 133 tests
 ```
 
 Everything is written to `outputs/`. Nothing is sent to Discord unless you
 explicitly ask for it.
+
+### Checking the result without Discord
+
+Two commands, no credentials, no network:
+
+| Command | What it gives you |
+|---|---|
+| `run_calendar.py --show` | Every message the bot would send, printed in full with its byte size, ending in `OK` or `FAIL` against the limit. |
+| `tools/make_previews.py --all` | The same messages drawn as Discord would draw them, plus an index at `outputs/preview/PREVIEW.md`. |
+
+The previews are rendered from the serialised payload — the exact string that
+goes into the HTTP body — so a preview that looks wrong is a payload that is
+wrong. Three real splitting bugs were found this way and none of them failed a
+test. Emoji and flags are drawn by the tool, not by the host's font setup, so
+the images look the same on any machine.
+
+```
+outputs/preview/
+  discord_digest_<week>_1.png          message 1/2 — schedule
+  discord_digest_<week>_2.png          message 2/2 — brief
+  discord_preview_schedule_<week>_N.png full card, page N
+  discord_preview_analysis_<week>_N.png analysis, page N
+  PREVIEW.md                            sizes and pass/fail
+```
 
 ### CLI options
 
@@ -35,6 +61,7 @@ explicitly ask for it.
 | `--refresh-data` | Bypass the local cache and re-fetch live data (falls back to cache/snapshot if unreachable). |
 | `--offline` | Never touch the network; use the cache or verified snapshot only. |
 | `--preview` | Generate files, then print schedule + analysis + outlook. |
+| `--show` | Print every Discord message in full, with its serialised size. Exits without sending. |
 | `--publish` | Send image and messages to Discord. Requires `discord.auto_post = true` **and** credentials in the environment. |
 | `--status` | Print provider/Discord status as JSON and exit. |
 | `--config PATH` | Use an alternative `config.json`. |
