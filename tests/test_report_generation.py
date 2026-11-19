@@ -54,33 +54,32 @@ def test_schedule_omits_empty_days(bundle):
     assert "SAT" not in md  # Saturday has no events this week
 
 
-def test_schedule_uses_scannable_columns(bundle):
-    """Time anchors the left margin, the key number sits on the right margin."""
+def test_schedule_uses_label_colon_value_rows(bundle):
+    """Desk-card format: `Label : value  (aside)`, aligned label column."""
     macro, unlocks, _, _ = bundle
     md = build_schedule_markdown(WEEK, macro, unlocks)
-    # no repeated field labels — those were the monotony the user rejected
     for label in ("Float   :", "Impact  :", "Read    :", "To      :"):
         assert label not in md
     assert "│" not in md
-    # summary line and rule give the page structure
-    assert "token unlocks" in md and "─" in md
-    # right-margin alignment: headline rows end at the same column
-    rows = [l for l in md.splitlines() if "UNLOCK" in l or "  est " in l or l.endswith("estimate")]
-    assert rows
-    assert len({len(r) for r in rows}) == 1, "right-margin values are not aligned"
+    rows = [l for l in md.splitlines() if l.startswith("  ") and ":" in l]
+    assert rows, "no label:value rows"
+    cols = {l.index(":") for l in rows}
+    assert len(cols) == 1, f"label column is ragged: {sorted(cols)}"
 
 
 def test_schedule_lines_fit_mobile_width(bundle):
     macro, unlocks, _, _ = bundle
     for line in build_schedule_markdown(WEEK, macro, unlocks).splitlines():
-        assert len(line) <= 64, f"line too wide ({len(line)}): {line}"
+        assert len(line) <= 68, f"line too wide ({len(line)}): {line}"
 
 
 def test_schedule_lines_contain_prev_and_est(bundle):
     macro, unlocks, _, _ = bundle
+    from src.tone import short_label
+
     md = build_schedule_markdown(WEEK, macro, unlocks)
     for ev in macro:
-        assert ev.short_name in md
+        assert short_label(ev.short_name) in md
         assert "est " in md or "no estimate" in md
         assert "prev " in md
 

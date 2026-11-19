@@ -183,6 +183,20 @@ def unlock_narrative(symbol: str, tier: str, reason: str,
     return body
 
 
+def concise(context: str, limit: int = 2) -> str:
+    """First `limit` sentences of a body.
+
+    The desk-card outputs show a two-sentence summary; the full note is reserved
+    for the analysis document so a skim of the calendar does not require reading
+    eight paragraphs.
+    """
+    parts = [p.strip() for p in context.replace("\n", " ").split(". ") if p.strip()]
+    if not parts:
+        return context
+    out = ". ".join(parts[:limit]).rstrip(".")
+    return out + "."
+
+
 # ---------------------------------------------------------------------------
 # Macro releases
 # ---------------------------------------------------------------------------
@@ -235,6 +249,45 @@ MEANING: dict[str, str] = {
     "Durable Goods": "Aircraft-distorted headline; core capex is the real read",
     "New Home Sales": "Rate-sensitivity read; small sample, heavily revised",
 }
+
+
+#: Trader shorthand, used as the left-hand label in the compact card so a long
+#: official title ("Euro Area HCOB Manufacturing PMI (Flash)") fits on one line.
+SHORT_LABEL: dict[str, str] = {
+    "US Core PCE": "Core PCE",
+    "US PCE": "PCE",
+    "US GDP Q3": "GDP Q3",
+    "Jobless Claims": "Claims",
+    "Fed Beige Book": "Beige Book",
+    "EA Composite PMI": "EA Comp PMI",
+    "EA Mfg. PMI": "EA Mfg PMI",
+    "CB Confidence": "CB Conf",
+    "Durable Goods": "Durables",
+    "New Home Sales": "New Home",
+}
+
+#: The bracketed aside, kept under ~20 characters so the whole row stays one line.
+#: These are the "so what", not the definition — the analysis document expands.
+SHORT_GLOSS: dict[str, str] = {
+    "US Core PCE": "Fed's target gauge",
+    "US PCE": "headline only",
+    "US GDP Q3": "2nd estimate",
+    "Jobless Claims": "moved to Wed",
+    "Fed Beige Book": "qualitative",
+    "EA Composite PMI": "50 = expansion",
+    "EA Mfg. PMI": "goods cycle",
+    "CB Confidence": "expectations half",
+    "Durable Goods": "aircraft-distorted",
+    "New Home Sales": "small sample",
+}
+
+
+def short_label(short_name: str) -> str:
+    return SHORT_LABEL.get(short_name, short_name)
+
+
+def short_gloss(short_name: str) -> str:
+    return SHORT_GLOSS.get(short_name, "")
 
 
 def meaning(short_name: str) -> str:

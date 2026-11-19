@@ -251,7 +251,7 @@ def test_ansi_schedule_chunks_stay_balanced():
         assert msg.count("```") == 2, "nested or unbalanced fence"
         assert discord_payload_size(msg) <= 1900
         # escapes must not eat alignment columns
-        assert max(visible_len(l) for l in msg.splitlines()) <= 64
+        assert max(visible_len(l) for l in msg.splitlines()) <= 68
 
 
 def test_schedule_splits_on_day_boundaries_only():

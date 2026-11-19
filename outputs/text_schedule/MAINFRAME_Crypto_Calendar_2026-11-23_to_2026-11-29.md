@@ -1,98 +1,70 @@
 MAINFRAME · CRYPTO CALENDAR
 NOV 2026 · W48 · 23–29 Nov · WIB (UTC+7)
-7 token unlocks · 10 macro releases
-────────────────────────────────────────────────────────────
+7 unlocks · 10 macro releases
 
-MON 23 NOV                                                 3
-────────────────────────────────────────────────────────────
+MON 23 NOV                                          3 events
+────────────────────────────────────────────────────────────────────
 
-  UNLOCK                                                   1
-    TBA   H                                     11.76% float
-          254.0M tok · $3.90M · High · 1.0x vol
+[UNLOCK]
+  H            : $3.90M  (11.76% float · TBA · 1.0x vol)
 
-  GROWTH                                                   2
-    15:00  EA Composite PMI                         est 51.5
-          prev 51.7
-          50 is the expansion line; both prints sit above
-    15:00  EA Mfg. PMI                           no estimate
-          prev 52.7
-          Leads the goods cycle; no consensus was published
+[GROWTH]
+  EA Comp PMI  : 15:00 · est 51.5  (prev 51.7 · 50 = expansion)
+  EA Mfg PMI   : 15:00 · no estimate  (prev 52.7 · goods cycle)
 
-TUE 24 NOV                                                 2
-────────────────────────────────────────────────────────────
+TUE 24 NOV                                          2 events
+────────────────────────────────────────────────────────────────────
 
-  UNLOCK                                                   1
-    12:48  MON                                 144.65% float
-          17.11B tok · $236.82M · Extreme · 14.5x vol
+[UNLOCK]
+  MON          : $236.82M  (144.65% float · 12:48 · 14.5x vol)
 
-  SURVEY                                                   1
-    22:00  CB Confidence                         no estimate
-          prev 91.7
-          Expectations sub-index is the forward-looking half
+[SURVEY]
+  CB Conf      : 22:00 · no estimate
+                (prev 91.7 · expectations half)
 
-WED 25 NOV                                                 8
-────────────────────────────────────────────────────────────
+WED 25 NOV                                          8 events
+────────────────────────────────────────────────────────────────────
 
-  UNLOCK                                                   2
-    09:46  XPL                                   2.92% float
-          138.9M tok · $6.51M · Moderate · 0.3x vol
-    09:46  XPL                                   1.87% float
-          88.9M tok · $4.17M · Low · 0.2x vol
+[UNLOCK]
+  XPL          : $6.51M  (2.92% float · 09:46 · 0.3x vol)
+  XPL          : $4.17M  (1.87% float · 09:46 · 0.2x vol)
 
-  INFL                                                     2
-    20:30  US Core PCE                           no estimate
-          prev 3.1%
-          Fed's preferred gauge — core services is the
-          sticky component
-    20:30  US PCE                                no estimate
-          prev 3.6%
-          Headline only; the Fed targets core
+[INFLATION]
+  Core PCE     : 20:30 · no estimate
+                (prev 3.1% · Fed's target gauge)
+  PCE          : 20:30 · no estimate  (prev 3.6% · headline only)
 
-  JOBS                                                     1
-    20:30  Jobless Claims                        no estimate
-          prev 200K
-          Thursday release pulled forward a day for
-          Thanksgiving
+[JOBS]
+  Claims       : 20:30 · no estimate  (prev 200K · moved to Wed)
 
-  GROWTH                                                   2
-    20:30  US GDP Q3                                est 3.4%
-          prev 3.4%
-          Second estimate — revisions move it, not the level
-    20:30  Durable Goods                         no estimate
-          prev 1.9%
-          Aircraft-distorted headline; core capex is the
-          signal
+[GROWTH]
+  GDP Q3       : 20:30 · est 3.4%  (prev 3.4% · 2nd estimate)
+  Durables     : 20:30 · no estimate
+                (prev 1.9% · aircraft-distorted)
 
-  HOUSING                                                  1
-    22:00  New Home Sales                        no estimate
-          prev 676K
-          Small sample, heavily revised
+[HOUSING]
+  New Home     : 22:00 · no estimate  (prev 676K · small sample)
 
-THU 26 NOV                                                 2
-────────────────────────────────────────────────────────────
+THU 26 NOV                                          2 events
+────────────────────────────────────────────────────────────────────
 
-  UNLOCK                                                   1
-    TBA   HUMA                                  26.47% float
-          458.8M tok · $13.80M · High · 2.3x vol
+[UNLOCK]
+  HUMA         : $13.80M  (26.47% float · TBA · 2.3x vol)
 
-  FED                                                      1
-    02:00  Fed Beige Book                        no estimate
-          prev N/A
-          Qualitative — no consensus number exists
+[FED]
+  Beige Book   : 02:00 · no estimate  (prev N/A · qualitative)
 
-FRI 27 NOV                                                 1
-────────────────────────────────────────────────────────────
+FRI 27 NOV                                           1 event
+────────────────────────────────────────────────────────────────────
 
-  UNLOCK                                                   1
-    TBA   KNTQ                                   4.04% float
-          12.9M tok · $7.25M · Moderate · 1.2x vol
+[UNLOCK]
+  KNTQ         : $7.25M  (4.04% float · TBA · 1.2x vol)
 
-SUN 29 NOV                                                 1
-────────────────────────────────────────────────────────────
+SUN 29 NOV                                           1 event
+────────────────────────────────────────────────────────────────────
 
-  UNLOCK                                                   1
-    05:21  FF                                    2.24% float
-          75.0M tok · $6.70M · Moderate · 0.9x vol
+[UNLOCK]
+  FF           : $6.70M  (2.24% float · 05:21 · 0.9x vol)
 
-────────────────────────────────────────────────────────────
+────────────────────────────────────────────────────────────────────
 no estimate = nothing published · x vol = value ÷ daily volume

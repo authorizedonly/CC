@@ -105,30 +105,67 @@ def _compact_reason(reason: str) -> str:
 CATEGORY_ORDER = ("UNLOCK", "POLICY", "INFLATION", "EMPLOYMENT", "ACTIVITY",
                   "HOUSING", "SENTIMENT")
 
+#: Block header wording. Short, because the header repeats every day and a long
+#: one competes with the rows underneath it.
+CATEGORY_HEADER: dict[str, str] = {
+    "UNLOCK": "UNLOCK",
+    "POLICY": "FED",
+    "INFLATION": "INFLATION",
+    "EMPLOYMENT": "JOBS",
+    "ACTIVITY": "GROWTH",
+    "HOUSING": "HOUSING",
+    "SENTIMENT": "SURVEY",
+}
+
+#: One line per event, in the style of a desk card:
+#:
+#:     Label       : value  (aside)
+#:
+#: The label column is fixed so values line up; the aside is optional and short.
+CARD_WIDTH = 68
+LABEL_COL = 14
+
 
 def _category_of(klass: str) -> str:
     return klass if klass in CATEGORY_ORDER else "SENTIMENT"
+
+
+def _row(label: str, value: str, aside: str = "") -> list[str]:
+    """`Label : value  (aside)` with the value column aligned across rows.
+
+    When the pair does not fit, the aside moves to a continuation line under the
+    value column rather than being dropped — a row with parentheses next to a row
+    without them reads as a rendering bug, not as a layout choice.
+    """
+    label = label if len(label) <= LABEL_COL - 2 else label[: LABEL_COL - 3] + "…"
+    head = f"  {label:<{LABEL_COL - 1}}:"
+    if not aside:
+        return [f"{head} {value}"]
+    one_line = f"{head} {value}  ({aside})"
+    if len(one_line) <= CARD_WIDTH:
+        return [one_line]
+    if len(f"{head} {value}") <= CARD_WIDTH:
+        return [f"{head} {value}", " " * (LABEL_COL + 2) + f"({aside})"]
+    return [f"{head} {value}", " " * (LABEL_COL + 2) + f"({aside})"]
 
 
 def build_schedule_markdown(week: Week,
                             macro_events: Sequence[MacroEvent],
                             unlock_events: Sequence[UnlockEvent],
                             color: bool = False) -> str:
-    """Monospace card schedule, grouped by event category.
+    """Compact desk-card schedule: one line per event, grouped by category.
 
     Each day is ordered UNLOCK -> FED -> INFL -> JOBS -> GROWTH -> HOUSING ->
-    SURVEY, with an underlined category header, so a week reads as a few small
-    lists instead of one flat run. Within a category events stay chronological.
+    SURVEY so a week reads as a few short lists instead of one flat run. Every
+    row is `Label : value  (aside)` — the reader scans the label column, and the
+    bracketed aside is the one thing they would otherwise have to look up.
 
     `color=True` returns the same card with Discord ANSI escapes. It is used only
     for the message that goes to Discord: the `.md` file stays escape-free, since
     raw ESC bytes are unreadable in a text editor or on GitHub.
     """
     from .fundamental_analysis import classify_event
-    from .tone import read_note, unlock_impact
-
-    WIDTH = 60
-    RULE = "─" * WIDTH
+    from .tone import short_gloss, short_label, unlock_impact
 
     def c(text: str, col: str) -> str:
         return paint(text, col) if color else text
@@ -144,8 +181,8 @@ def build_schedule_markdown(week: Week,
         c("MAINFRAME · CRYPTO CALENDAR", BOLD),
         c(f"{week.month_label} · W{week.iso_week} · {week.monday:%d}–{week.sunday:%d} "
           f"{week.sunday:%b} · WIB (UTC+7)", DIM),
-        c(f"{len(unlock_events)} token unlocks · {len(macro_events)} macro releases", DIM),
-        RULE,
+        c(f"{len(unlock_events)} unlocks · {len(macro_events)} macro releases", DIM),
+        "",
     ]
 
     for day in week.days():
@@ -157,11 +194,10 @@ def build_schedule_markdown(week: Week,
             continue
 
         count = len(day_unlocks) + len(day_macros)
-        lines.append("")
-        lines.append(_spread(c(f"{day:%a %d %b}".upper(), BOLD), c(str(count), DIM), WIDTH))
-        lines.append(RULE)
+        noun = "event" if count == 1 else "events"
+        lines.append(_spread(c(f"{day:%a %d %b}".upper(), BOLD), c(f"{count} {noun}", DIM)))
+        lines.append(c("─" * CARD_WIDTH, DIM))
 
-        # -- categorised blocks ----------------------------------------
         groups: list[tuple[str, list[MacroEvent]]] = []
         if day_unlocks:
             groups.append(("UNLOCK", []))
@@ -171,47 +207,43 @@ def build_schedule_markdown(week: Week,
                 groups.append((klass, members))
 
         for cat, members in groups:
-            label = CATEGORY_LABEL.get(cat, "UNLOCK" if cat == "UNLOCK" else cat)
-            sub = f"{len(day_unlocks)}" if cat == "UNLOCK" else f"{len(members)}"
-            lines.append("")
-            lines.append(_spread(
-                c(f"  {label}", UNLOCK_ACCENT if cat == "UNLOCK" else CATEGORY_COLOR.get(cat, DIM)),
-                c(sub, DIM), WIDTH))
-
             if cat == "UNLOCK":
+                lines.append("")
+                lines.append(c(f"[{CATEGORY_HEADER['UNLOCK']}]", UNLOCK_ACCENT))
                 for un in day_unlocks:
                     tier, _ = unlock_impact(un.pct_circulating, un.usd_value,
                                             un.daily_volume_usd, un.recipient, un.unlock_type)
-                    stamp = "TBA " if un.time_wib == "TBA" else un.time_wib
+                    stamp = "TBA" if un.time_wib == "TBA" else un.time_wib
                     amount = (f"{un.unlock_amount / 1e9:.2f}B"
                               if un.unlock_amount and un.unlock_amount >= 1e9
                               else f"{un.unlock_amount / 1e6:.1f}M" if un.unlock_amount else "n/a")
-                    share = (f"{un.pct_circulating:.2f}% float" if un.pct_circulating is not None
-                             else "float n/a")
-                    # Exchange rate: value relative to the token's own daily volume —
-                    # how many sessions of trading the tranche equals.
-                    vol = (f" · {un.usd_value / un.daily_volume_usd:.1f}x vol"
-                           if un.usd_value and un.daily_volume_usd else "")
-                    lines.append(_spread(
-                        f"    {c(stamp, DIM)}  {c(un.token_symbol, BOLD)}",
-                        c(share, TIER_COLOR.get(tier, "")), WIDTH))
-                    lines.append(
-                        c(f"          {amount} tok · {un.usd_display} · {tier}{vol}", DIM))
+                    # Dollar value is the value column; the aside carries what is
+                    # not already in it: dilution, time, size multiple.
+                    aside = f"{un.pct_circulating:.2f}% float" if un.pct_circulating is not None else "float n/a"
+                    aside += f" · {stamp}"
+                    if un.usd_value and un.daily_volume_usd:
+                        aside += f" · {un.usd_value / un.daily_volume_usd:.1f}x vol"
+                    lines.extend(_row(un.token_symbol, un.usd_display or "n/a", aside))
                 continue
 
+            lines.append("")
+            lines.append(c(f"[{CATEGORY_HEADER.get(cat, cat)}]", CATEGORY_COLOR.get(cat, DIM)))
             for ev in members:
-                stamp = "TBA " if not ev.time_known else ev.time_wib
-                est = (c(f"est {ev.forecast}", CATEGORY_COLOR.get(cat, ""))
-                       if ev.forecast not in (None, "") else c("no estimate", FAINT))
-                lines.append(_spread(f"    {c(stamp, DIM)}  {ev.short_name}", est, WIDTH))
+                label = short_label(ev.short_name)
+                stamp = "TBA" if not ev.time_known else ev.time_wib
+                if ev.forecast not in (None, ""):
+                    value = f"{stamp} · est {ev.forecast}"
+                else:
+                    value = f"{stamp} · no estimate"
                 prev = ev.previous or "N/A"
-                lines.append(c(f"          prev {prev}", DIM))
-                note = read_note(ev.short_name, ev.event_name)
-                if note:
-                    lines.extend(_wrap_block(note, 10, WIDTH))
+                aside = f"prev {prev}"
+                footnote = short_gloss(ev.short_name)
+                if footnote:
+                    aside += f" · {footnote}"
+                lines.extend(_row(label, value, aside))
+        lines.append("")
 
-    lines.append("")
-    lines.append(RULE)
+    lines.append(c("─" * CARD_WIDTH, DIM))
     lines.append(c("no estimate = nothing published · x vol = value ÷ daily volume", DIM))
     return "\n".join(lines).rstrip() + "\n"
 
@@ -268,13 +300,16 @@ def build_analysis_markdown(week: Week,
                 detail.append(f"{u.pct_total:.2f}% of total")
             lines.append(f"`{' · '.join(detail)}` · {u.provenance.data_quality}  ")
             lines.append("")
-            lines.append(a.body)
+            from .tone import concise
+            lines.append(concise(a.body, 2))
             if a.scope:
                 lines.append("")
                 lines.append(f"**{a.scope}**")
             if u.provenance.discrepancy:
+                # The full comparison lives in the source manifest; repeating a
+                # paragraph here doubled the read time of the document.
                 lines.append("")
-                lines.append(f"> **Provider discrepancy:** {u.provenance.discrepancy}")
+                lines.append(f"> Providers disagree on {u.token_symbol}'s figures — full comparison in the source manifest.")
             lines.append("")
 
     # Grouped by category, in the same order as the schedule card, so the two
@@ -321,7 +356,10 @@ def build_analysis_markdown(week: Week,
             channel = a.body
             if gloss and channel.endswith(gloss.rstrip(".") + "."):
                 channel = channel[: -len(gloss.rstrip(".") + ".")].strip()
-            lines.append(channel)
+            # The comparison sentence is already encoded in the fact line
+            # (prev -> est), so only the channel sentence is worth the space.
+            from .tone import concise
+            lines.append(concise(channel, 1) if len(channel.split(". ")) > 1 else channel)
             if gloss:
                 lines.append("")
                 lines.append(f"> {gloss}")
@@ -332,7 +370,7 @@ def build_analysis_markdown(week: Week,
                     lines.append(f"{i}. {sc}")
             if ev.provenance.discrepancy:
                 lines.append("")
-                lines.append(f"> **Note:** {ev.provenance.discrepancy}")
+                lines.append(f"> Note on {ev.short_name}: see the source manifest.")
             lines.append("")
 
     if findings:
@@ -379,7 +417,12 @@ def split_schedule_for_discord(markdown: str, limit: int = DISCORD_SAFE_LIMIT,
     if not lines:
         return []
 
-    rule_idx = {i for i in range(len(lines) - 1) if set(lines[i + 1].strip()) == {"─"}}
+    # Structure is detected on the *plain* text: with colour on, every line also
+    # carries ANSI escapes, which would make a rule line look like a data line.
+    from .ansi import strip_ansi
+
+    plain = [strip_ansi(l) for l in lines]
+    rule_idx = {i for i in range(len(lines) - 1) if set(plain[i + 1].strip()) == {"─"}}
     day_starts = sorted(rule_idx)
     if not day_starts:
         # No day boundaries (unexpected shape): fall back to fence-aware chunking

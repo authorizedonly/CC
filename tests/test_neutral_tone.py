@@ -220,17 +220,20 @@ def test_analysis_headers_are_compact(bundle):
 
 def test_schedule_is_grouped_by_category(bundle):
     """Categorisation is the structure, not decoration: unlocks first, then policy
-    down to survey, with a header per group."""
+    down to survey, with a bracketed header per group."""
+    import re
+
     macro, unlocks, _, _ = bundle
     md = build_schedule_markdown(WEEK, macro, unlocks)
-    from src.text_report import CATEGORY_LABEL
-    labels = [l.strip().split()[0] for l in md.splitlines()
-              if l.startswith("  ") and l.strip().split()[:1] and l.strip().split()[0] in
-              set(CATEGORY_LABEL.values()) | {"UNLOCK"}]
+    from src.text_report import CATEGORY_HEADER
+
+    labels = re.findall(r"^\[([A-Z]+)\]$", md, flags=re.M)
     assert "UNLOCK" in labels
+    assert set(labels) <= set(CATEGORY_HEADER.values()) | {"UNLOCK", "SURVEY"}
     # UNLOCK is a supply group and leads each day, so it is skipped here; the
     # macro groups must still appear in one fixed order within every day.
-    known = list(CATEGORY_LABEL.values())
+    known = [CATEGORY_HEADER[c] for c in ("POLICY", "INFLATION", "EMPLOYMENT",
+                                          "ACTIVITY", "HOUSING", "SENTIMENT")]
     runs, current = [], []
     for x in labels:
         if x == "UNLOCK":
@@ -267,4 +270,4 @@ def test_ansi_card_strips_back_to_the_plain_card(bundle):
     # every styled row occupying the full width must still be exactly 60 visible
     from src.ansi import visible_len
     for line in styled.splitlines():
-        assert visible_len(line) <= 64
+        assert visible_len(line) <= 68
