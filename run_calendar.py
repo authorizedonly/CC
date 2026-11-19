@@ -30,7 +30,7 @@ from src.economic_calendar import collect_macro_events, group_by_day as macro_by
 from src.event_normalizer import MacroEvent, UnlockEvent
 from src.fundamental_analysis import (
     analyze_macro_event,
-    analyze_unlock_event,
+    analyze_unlock_events,
     build_weekly_outlook,
 )
 from src.providers import provider_status_report, resolve_dataset
@@ -75,7 +75,9 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
     findings = validate_events(macro_events, unlock_events)
 
     macro_analyses = [analyze_macro_event(e) for e in macro_events]
-    unlock_analyses = [analyze_unlock_event(u) for u in unlock_events]
+    # `variant` only rotates the closing Scope sentence so repeated tranches of the
+    # same token do not print an identical line; the blast radius is unchanged.
+    unlock_analyses = analyze_unlock_events(unlock_events)
     outlook = build_weekly_outlook(week, macro_analyses, unlock_analyses,
                                    macro_events, unlock_events)
 
@@ -178,7 +180,7 @@ def completion_report(cfg: Config, week, assets: dict, outputs: dict,
         f"LOW {sum(1 for e in macro_events if e.importance == 'LOW')})",
         f"Token unlock events : {len(unlock_events)}",
         f"Distinct sources    : {outputs['manifest']['source_count']}",
-        f"Events missing Est. : {missing} (rendered as 'Est. N/A', never estimated)",
+        f"No consensus published: {missing} (rendered as 'Est: not published', never estimated)",
         f"Data quality        : {', '.join(f'{k}={v}' for k, v in sorted(quality_counts.items()))}",
         f"Data origins        : macro={assets['origins']['macro']}",
         f"                      unlocks={assets['origins']['unlocks']}",
@@ -212,7 +214,7 @@ def completion_report(cfg: Config, week, assets: dict, outputs: dict,
         "",
         "Known limitations:",
         "  - Macro consensus values come from the provider cited in the manifest; where no",
-        "    consensus was published the field is null and displayed as 'Est. N/A'.",
+        "    consensus was published the field is null and displayed as 'Est: not published'.",
         "  - In this environment no live economic-calendar API key was configured, so the",
         "    data layer used the verified snapshot bundled under data/verified/ (labelled",
         "    as 'snapshot' in the manifest, never presented as a live fetch).",

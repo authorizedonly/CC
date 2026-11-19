@@ -134,7 +134,7 @@ class MacroEvent:
             stamp = self.time_wib
         prev = self.previous if self.previous not in (None, "") else "N/A"
         est = self.forecast if self.forecast not in (None, "") else "N/A"
-        return f"▪ [{stamp}] {self.short_name} │ Prev {prev} → Est {est}"
+        return f"{stamp} · {self.short_name} · Prev {prev} · Est {est}"
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -226,7 +226,7 @@ class UnlockEvent:
             else ("supply % N/A" if self.pct_total is None else f"{self.pct_total:.2f}% total supply")
         )
         stamp = "" if self.time_wib == "TBA" else f" ({self.time_wib})"
-        return f"▪ [UNLOCK] {self.token_symbol}{stamp} — {pct}"
+        return f"{self.token_symbol}{stamp} · {pct}"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

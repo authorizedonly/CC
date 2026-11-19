@@ -28,7 +28,8 @@ def test_macro_event_derives_wib_date_and_time():
     )
     assert ev.date_wib == "2026-11-25"
     assert ev.time_wib == "20:30"
-    assert ev.schedule_line() == "▪ [20:30] Nonfarm Payrolls │ Prev 29K → Est 63K"
+    # ASCII-safe separators only: `▪` and `→` are missing from the Inter subset
+    assert ev.schedule_line() == "20:30 · Nonfarm Payrolls · Prev 29K · Est 63K"
 
 
 def test_missing_forecast_renders_as_est_na_never_zero():

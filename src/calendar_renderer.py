@@ -103,6 +103,7 @@ def _val(v: Optional[str]) -> str:
 
 
 def macro_to_card(ev: MacroEvent) -> Card:
+    # Cards are width-constrained, so the abbreviation stays; the footer defines it.
     est = "N/A" if ev.forecast in (None, "") else ev.forecast
     return Card(
         kind="macro",
@@ -110,7 +111,7 @@ def macro_to_card(ev: MacroEvent) -> Card:
         micro_short=_micro_label(ev.country, ev.country_code),
         time=("TBA" if not ev.time_known else ev.time_wib),
         title=ev.short_name,
-        values=f"Prev {_val(ev.previous)}  →  Est {est}",
+        values=f"Prev {_val(ev.previous)}   ·   Est {est}",
         country_code=ev.country_code,
         importance=ev.importance,
     )
@@ -131,7 +132,7 @@ def unlock_to_card(un: UnlockEvent) -> Card:
         title=un.token_symbol,
         values=pct,
         detail=(un.usd_display if un.usd_value else ""),
-        importance="HIGH" if un.supply_impact == "HIGH" else "MEDIUM",
+        importance="HIGH" if un.supply_impact in ("HIGH", "EXTREME") else "MEDIUM",
     )
 
 
@@ -429,7 +430,7 @@ class CalendarRenderer:
         draw.rectangle([m, footer_y - 30, self.w - m, footer_y - 29], fill=COL_RULE)
         self._txt(draw, (m, footer_y), "MAINFRAME · Fundamental Intelligence Desk",
                   21, "regular", COL_TEXT_DIM)
-        footer = "Prev = last print · Est = consensus · Est. N/A = no published consensus"
+        footer = "Prev = last print · Est = consensus · Est N/A = no consensus published"
         self._txt(draw, (self.w - m, footer_y), footer, 21, "regular", COL_TEXT_DIM, "ra")
 
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -453,7 +454,7 @@ def build_summary_tiles(macro_events, unlock_events, outlook) -> list[tuple[str,
     n_high = sum(1 for e in macro_events if e.importance == "HIGH")
     total_usd = sum(u.usd_value or 0 for u in unlock_events)
     biggest = max(unlock_events, key=lambda u: u.pct_circulating or 0, default=None)
-    regime = outlook.risk_regime.split("—")[0].strip() if outlook else "N/A"
+    regime = outlook.risk_regime if outlook else "N/A"
 
     tiles = [
         ("Macro releases", f"{n_macro} events", f"{n_high} high impact"),
@@ -463,7 +464,9 @@ def build_summary_tiles(macro_events, unlock_events, outlook) -> list[tuple[str,
     if biggest and biggest.pct_circulating is not None:
         tiles.append(("Largest dilution", f"{biggest.token_symbol} {biggest.pct_circulating:.1f}%",
                       "of circulating supply"))
-    tiles.append(("Risk regime", regime, "see weekly outlook"))
+    n_no_cons = sum(1 for e in macro_events if e.forecast is None)
+    tiles.append(("No consensus", f"{n_no_cons} of {n_macro} releases",
+                  "read as surprise-driven"))
     return tiles
 
 

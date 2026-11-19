@@ -11,6 +11,41 @@ from .timezone_handler import Week
 
 DAY_ABBR = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 
+#: Monospace budget that survives Discord mobile without wrapping mid-word.
+LINE_WIDTH = 64
+
+
+def wrap_field(label: str, value: str, indent: int = 2,
+               label_width: int = 8, width: int = LINE_WIDTH) -> list[str]:
+    """Render a `label : value` block wrapped on word boundaries.
+
+    Keeps the aligned-colon look while never exceeding `width` characters, so
+    continuation lines line up under the value column instead of under the label.
+    """
+    head = f"{' ' * indent}{label:<{label_width}}: "
+    avail = width - len(head)
+    if avail < 12:  # pragma: no cover - defensive
+        return [f"{head}{value}"]
+
+    words, lines, current = value.split(), [], ""
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        if len(candidate) <= avail:
+            current = candidate
+        else:
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+
+    if not lines:
+        return [head.rstrip()]
+    out = [f"{head}{lines[0]}"]
+    pad = " " * len(head)
+    out.extend(f"{pad}{line}" for line in lines[1:])
+    return out
+
 
 def day_heading(iso_date: str) -> str:
     d = date_cls.fromisoformat(iso_date)
@@ -28,38 +63,67 @@ def week_display(week: Week) -> str:
 def build_schedule_markdown(week: Week,
                             macro_events: Sequence[MacroEvent],
                             unlock_events: Sequence[UnlockEvent]) -> str:
-    by_day_macro: dict[str, list[MacroEvent]] = {d.isoformat(): [] for d in week.days()}
+    """Monospace card schedule.
+
+    Shaped after the community's existing report cards: a left-aligned label
+    column with aligned colons, and a short factual `Read` line per event so the
+    output carries judgement instead of a bare data dump. Widths stay under
+    ~62 characters so nothing wraps on Discord mobile.
+    """
+    from .tone import read_note, unlock_impact
+
+    RULE = "─" * 58
+    lines = [
+        "MAINFRAME · CRYPTO CALENDAR",
+        f"{week.month_label} · W{week.iso_week} · {week.monday:%d}–{week.sunday:%d} {week.sunday:%b} · WIB (UTC+7)",
+        "Scheduled data only. No directional calls.",
+    ]
+
+    by_day_macro: dict[str, list[MacroEvent]] = {}
     for ev in macro_events:
         by_day_macro.setdefault(ev.date_wib, []).append(ev)
-    by_day_unlock: dict[str, list[UnlockEvent]] = {d.isoformat(): [] for d in week.days()}
+    by_day_unlock: dict[str, list[UnlockEvent]] = {}
     for un in unlock_events:
         by_day_unlock.setdefault(un.unlock_date_wib, []).append(un)
 
-    lines = [
-        "MAINFRAME | CRYPTO CALENDAR",
-        f"WEEK: {week_display(week)}",
-        f"PERIOD: {week.monday:%d %b %Y} — {week.sunday:%d %b %Y}",
-        "TIMEZONE: WIB (UTC+7)",
-        "",
-    ]
-
     for day in week.days():
         iso = day.isoformat()
-        lines.append(day_heading(iso))
-        entries: list[str] = []
-        # Unlocks first — they have no competing intraday clock and read better at top.
-        for un in sorted(by_day_unlock.get(iso, []), key=lambda u: u.unlock_timestamp_utc or "99"):
-            entries.append(un.schedule_line())
-        for ev in sorted(by_day_macro.get(iso, []), key=lambda e: e.sort_key):
-            entries.append(ev.schedule_line())
-        if not entries:
-            entries.append("▪ No Event")
-        lines.extend(entries)
-        lines.append("")
+        day_unlocks = sorted(by_day_unlock.get(iso, []),
+                             key=lambda u: u.unlock_timestamp_utc or "99")
+        day_macros = sorted(by_day_macro.get(iso, []), key=lambda e: e.sort_key)
+        if not (day_unlocks or day_macros):
+            continue
 
-    lines.append("─" * 46)
-    lines.append("Legend: [HH:MM] = WIB release time │ Prev = last print │ Est = consensus")
-    lines.append("Est. N/A = no published consensus │ [UNLOCK] = token supply event")
+        lines.append("")
+        lines.append(day_heading(iso))
+        lines.append(RULE)
+
+        for un in day_unlocks:
+            tier, reason = unlock_impact(un.pct_circulating, un.usd_value,
+                                        un.daily_volume_usd, un.recipient, un.unlock_type)
+            stamp = "time TBA" if un.time_wib == "TBA" else f"{un.time_wib} WIB"
+            amount = (f"{un.unlock_amount / 1e9:.2f}B" if un.unlock_amount and un.unlock_amount >= 1e9
+                      else f"{un.unlock_amount / 1e6:.1f}M" if un.unlock_amount else "n/a")
+            pct = (f"{un.pct_circulating:.2f}% of float" if un.pct_circulating is not None
+                   else "float n/a")
+            lines.append(f"{un.token_symbol:<6}UNLOCK   {stamp}")
+            lines.extend(wrap_field("Float", pct))
+            lines.extend(wrap_field("Size", f"{amount} tok  ·  {un.usd_display}"))
+            lines.extend(wrap_field("Impact", f"{tier} — {reason}"))
+            lines.extend(wrap_field("To", un.recipient or "not disclosed"))
+
+        for ev in day_macros:
+            stamp = "TBA" if not ev.time_known else ev.time_wib
+            est = ev.forecast if ev.forecast not in (None, "") else "not published"
+            lines.append(f"{stamp:<6}{ev.short_name}")
+            lines.extend(wrap_field("Prev", f"{ev.previous or 'N/A'}   Est: {est}"))
+            note = read_note(ev.short_name, ev.event_name)
+            if note:
+                lines.extend(wrap_field("Read", note))
+
+    lines.append("")
+    lines.append(RULE)
+    lines.append("Est: consensus · 'not published' = none found")
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -87,7 +151,7 @@ def build_analysis_markdown(week: Week,
         lines.append("")
         for a in sorted(unlock_analyses, key=lambda x: -(x.unlock.pct_circulating or 0)):
             lines.append(f"### {a.headline}")
-            lines.append(f"**Bias:** {a.bias} — {a.confidence}  ")
+            lines.append(f"**Impact:** {a.impact} — {a.confidence}  ")
             u = a.unlock
             lines.append(f"**When:** {day_heading(u.unlock_date_wib)}"
                          f"{'' if u.time_wib == 'TBA' else ' ' + u.time_wib + ' WIB'}  ")
@@ -102,6 +166,9 @@ def build_analysis_markdown(week: Week,
             lines.append(f"**Source quality:** {u.provenance.data_quality}")
             lines.append("")
             lines.append(a.body)
+            if a.scope:
+                lines.append("")
+                lines.append(f"**{a.scope}**")
             if u.provenance.discrepancy:
                 lines.append("")
                 lines.append(f"> **Provider discrepancy:** {u.provenance.discrepancy}")
@@ -111,13 +178,13 @@ def build_analysis_markdown(week: Week,
     lines.append("")
     for a in macro_analyses:
         lines.append(f"### {a.headline}")
-        lines.append(f"**Bias:** {a.bias} — {a.confidence}  ")
+        lines.append(f"**Impact:** {a.impact} — {a.confidence}  ")
         ev = a.event
         when = day_heading(ev.date_wib) + ("" if not ev.time_known else f" {ev.time_wib} WIB")
         lines.append(f"**When:** {when} · {ev.country} · Importance {ev.importance}  ")
         prev = ev.previous if ev.previous else "N/A"
-        est = ev.forecast if ev.forecast else "N/A"
-        lines.append(f"**Values:** Prev {prev} → Est {est}"
+        est = ev.forecast if ev.forecast else "not published"
+        lines.append(f"**Values:** Prev {prev} · Est: {est}"
                      f"{'' if ev.unit in ('', None) else ' (' + ev.unit + ')'}  ")
         lines.append(f"**Source quality:** {ev.provenance.data_quality}")
         lines.append("")

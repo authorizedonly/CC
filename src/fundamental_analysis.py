@@ -24,11 +24,13 @@ from .event_normalizer import MacroEvent, UnlockEvent
 # Vocabulary
 # ---------------------------------------------------------------------------
 
-BIAS_BULLISH = "BULLISH BTC"
-BIAS_BEARISH = "BEARISH BTC"
-BIAS_NEUTRAL = "NEUTRAL"
-BIAS_VOL = "VOLATILITY RISK"
-BIAS_CONDITIONAL = "CONDITIONAL"
+#: Kept as names so callers/tests import cleanly, but the values are now
+#: descriptive tiers, not directional calls.
+BIAS_BULLISH = "AMPLIFIER — if it prints below consensus"
+BIAS_BEARISH = "AMPLIFIER — if it prints above consensus"
+BIAS_NEUTRAL = "ROUTINE"
+BIAS_VOL = "HIGH VARIANCE"
+BIAS_CONDITIONAL = "CONDITIONAL — no consensus"
 
 CONF_HIGH = "HIGH CONFIDENCE"
 CONF_MODERATE = "MODERATE CONFIDENCE"
@@ -114,38 +116,29 @@ MECHANISM_NOTES: dict[str, str] = {
 #: Scenario text blocks, specialised per class.
 SCENARIO_BLOCKS = {
     "INFLATION": (
-        "Below consensus: reduces the expected rate path, typically softer DXY and "
-        "yields, generally supportive for BTC.",
-        "In line: positioning and the surrounding growth data dominate, so expect a "
-        "muted initial move.",
-        "Above consensus: revives policy-hold expectations, pressuring duration and "
-        "risk assets; this is the bearish BTC path, though an overshoot driven by a "
-        "single volatile component is discounted faster than a broad-based one.",
+        "Below consensus: the expected policy path moves lower; the input is front-end yields.",
+        "In line: positioning and the surrounding growth data dominate the session.",
+        "Above consensus: the expected policy path moves higher; an overshoot driven by "
+        "one volatile component is discounted faster than a broad-based one.",
     ),
     "EMPLOYMENT": (
-        "Above consensus (strong labour): cuts get pushed out, USD and front-end yields "
-        "firm, and BTC usually faces headwind pressure.",
-        "In line: the unemployment rate and revisions override the headline for "
-        "positioning.",
-        "Below consensus (weak labour): raises easing expectations, which is supportive "
-        "unless the weakness is severe enough to read as recession risk — in that case "
-        "BTC historically trades with risk assets, not against them.",
+        "Above consensus: the expected policy path shifts later; input is front-end yields and USD.",
+        "In line: the unemployment rate and revisions override the headline.",
+        "Below consensus: the expected policy path shifts earlier, unless the miss is "
+        "large enough to be read as recession risk — in which case the growth channel "
+        "dominates the rates channel.",
     ),
     "ACTIVITY": (
-        "Above consensus: supports growth expectations and typically lifts yields; "
-        "whether BTC benefits depends on whether the move is read as reacceleration or "
-        "as a delay to easing.",
-        "In line: sub-components and prior revisions matter more than the headline.",
-        "Below consensus: softer growth lowers yields and can support the rate-cut "
-        "story, but sustained deterioration eventually turns this into a risk-off "
-        "transmission instead.",
+        "Above consensus: read as growth reacceleration, the input is the front end "
+        "of the curve.",
+        "In line: sub-components and prior revisions carry more than the headline.",
+        "Below consensus: read as slowing growth, the input is the expected policy "
+        "path rather than the activity level itself.",
     ),
     "POLICY": (
-        "Hawkish content: pushes real yields and USD higher, compressing the liquidity "
-        "premium that BTC has historically traded on.",
-        "Neutral content: the calendar's other releases take over as the driver.",
-        "Dovish content: improves liquidity expectations; this is usually the cleanest "
-        "tailwind channel for crypto risk appetite.",
+        "Hawkish content: the input is real yields and the USD.",
+        "Neutral content: other releases in the week become the driver.",
+        "Dovish content: the input is the expected liquidity path.",
     ),
     "HOUSING": (
         "Stronger than expected: reinforces the growth narrative and supports yields.",
@@ -242,59 +235,58 @@ def _mechanism(event: MacroEvent, klass: str) -> str:
     return fallback.get(klass, "The transmission channel is indirect.")
 
 
-def _bias(event: MacroEvent, klass: str) -> tuple[str, str]:
-    """Return (bias_label, one-line justification tied to this event's own numbers)."""
+def _impact(event: MacroEvent, klass: str) -> tuple[str, str]:
+    """Return (impact label, one-line factual justification).
+
+    The label describes how much the release can move rate expectations, not
+    which way. Nothing here states a market direction.
+    """
     prev, est = _numeric(event.previous), _numeric(event.forecast)
     name_l = event.event_name.lower()
-    missing_forecast = event.forecast is None
 
     if "beige book" in name_l:
-        return BIAS_VOL, "Qualitative release: no consensus to beat, so the risk is narrative repricing, not a surprise print."
-    if missing_forecast:
+        return (BIAS_VOL, "qualitative release · no numeric consensus exists")
+    if event.forecast is None:
         return (BIAS_CONDITIONAL,
-                "No published consensus means direction cannot be framed in advance; treat the print as a pure surprise event.")
+                f"no consensus · prior {event.previous} is the only reference"
+                if event.previous else "no consensus · no prior reading either")
     if prev is None or est is None:
-        return (BIAS_CONDITIONAL,
-                "Insufficient comparable values to frame a directional expectation.")
-
-    rising = est > prev
-    if klass == "INFLATION":
-        if rising:
-            return (BIAS_VOL,
-                    "Consensus already embeds a firmer inflation print, so an in-line result is priced while an overshoot is the live risk.")
-        return (BIAS_NEUTRAL,
-                "Consensus embeds cooling inflation, which is already the friendly path for risk assets; the upside surprise is the risk.")
-    if klass == "EMPLOYMENT":
-        if rising:
-            return (BIAS_BEARISH,
-                    "A firmer labour consensus leans against near-term easing, the less supportive path for BTC.")
-        return (BIAS_NEUTRAL,
-                "A softer labour consensus is consistent with easing expectations, though weak prints can flip into growth fear.")
-    if klass == "ACTIVITY":
-        return (BIAS_CONDITIONAL,
-                "Growth data cut both ways: strength supports yields, weakness supports easing but can turn into risk-off.")
-    if klass == "POLICY":
+        return (BIAS_CONDITIONAL, f"consensus {event.forecast} · prior not comparable")
+    # Express the expectation gap as a ratio where the units are plain numbers.
+    gap = ""
+    if prev not in (None, 0) and est is not None:
+        try:
+            ratio = est / prev - 1
+            if abs(ratio) >= 0.0005:
+                gap = f" · consensus {ratio * 100:+.1f}% vs prior"
+        except ZeroDivisionError:  # pragma: no cover - defensive
+            gap = ""
+    if klass in ("INFLATION", "EMPLOYMENT") and event.importance == "HIGH":
         return (BIAS_VOL,
-                "Policy content is the main re-pricing risk for the week rather than a directional trade on a single number.")
-    if klass == "HOUSING":
-        return (BIAS_NEUTRAL, "Low macro weight; unlikely to move crypto on its own.")
-    if klass == "SENTIMENT":
-        return (BIAS_NEUTRAL, "Modest risk-sentiment read with limited direct effect on the rate path.")
-    return (BIAS_CONDITIONAL, "Insufficient classification to frame a directional expectation.")
+                f"high-relevance · consensus {event.forecast} vs prior {event.previous}{gap}")
+    if klass == "POLICY":
+        return (BIAS_VOL, "policy content re-prices the expected path without a data surprise")
+    return (BIAS_NEUTRAL,
+            f"consensus {event.forecast} vs prior {event.previous}{gap}")
 
 
 @dataclass
 class MacroAnalysis:
     event: MacroEvent
     klass: str
-    bias: str
+    impact: str
     confidence: str
     headline: str
     body: str
     scenarios: list[str] = field(default_factory=list)
 
+    @property
+    def bias(self) -> str:
+        """Backwards-compatible alias; the field is now `impact`."""
+        return self.impact
+
     def to_text_block(self) -> str:
-        lines = [self.headline, f"Bias: {self.bias} — {self.confidence}"]
+        lines = [self.headline, f"Impact: {self.impact} — {self.confidence}"]
         lines.append(self.body)
         if self.scenarios:
             lines.append("Scenarios — " + " ".join(self.scenarios))
@@ -309,7 +301,7 @@ class MacroAnalysis:
             "importance": self.event.importance,
             "time_wib": self.event.time_wib,
             "date_wib": self.event.date_wib,
-            "bias": self.bias,
+            "impact": self.impact,
             "confidence": self.confidence,
             "headline": self.headline,
             "body": self.body,
@@ -318,54 +310,62 @@ class MacroAnalysis:
 
 
 def analyze_macro_event(event: MacroEvent, include_scenarios: bool = True) -> MacroAnalysis:
+    from .tone import macro_narrative, read_note
+
     klass = classify_event(event)
-    bias, justification = _bias(event, klass)
+    impact, justification = _impact(event, klass)
 
     if event.forecast is None and event.previous is None:
-        headline = f"{event.event_name} — No numeric consensus"
+        headline = f"{event.event_name} — consensus not published; no prior reading"
     elif event.forecast is None:
-        headline = f"{event.event_name} — Forecast N/A (Prev {event.previous})"
+        headline = f"{event.event_name} — consensus not published (prior {event.previous})"
     else:
-        headline = f"{event.event_name} — Forecast {event.forecast}"
+        headline = f"{event.event_name} — consensus {event.forecast}"
 
-    sentences = [_change_phrase(event), _mechanism(event, klass), justification]
-    body = " ".join(s.strip() for s in sentences if s)
+    # Body = one sentence saying what is compared + one sentence naming the
+    # transmission channel. The `read_note` gloss and the impact justification are
+    # NOT repeated here: the gloss already appears in the schedule card's Read line
+    # and the justification is printed verbatim as the Impact label's reason, so
+    # including them produced three near-identical statements per event.
+    sentences = [
+        macro_narrative(klass, event.previous, event.forecast, event.forecast is not None,
+                        name=event.short_name),
+        read_note(event.short_name, event.event_name) or justification,
+    ]
+    body = " ".join(t.strip().rstrip(".") + "." for t in sentences if t)
 
     scenarios: list[str] = []
     if include_scenarios and event.importance == "HIGH" and klass in SCENARIO_BLOCKS:
         scenarios = list(SCENARIO_BLOCKS[klass])
 
-    return MacroAnalysis(event=event, klass=klass, bias=bias,
+    return MacroAnalysis(event=event, klass=klass, impact=impact,
                          confidence=_confidence(event), headline=headline,
                          body=body, scenarios=scenarios)
 
 
 # ---------------------------------------------------------------------------
-# Token unlock analysis
+# Token unlock analysis — descriptive, per token, no templates
 # ---------------------------------------------------------------------------
-
-IMPACT_TEXT = {
-    "HIGH": ("Potential high supply overhang",
-             "meaningful relative to both circulating supply and the token's own traded liquidity"),
-    "MODERATE": ("Moderate supply increase",
-                 "large enough to require absorption but not extreme relative to float"),
-    "LOW": ("Low supply impact",
-            "small relative to float or spread over a linear schedule"),
-    "DATA_UNAVAILABLE": ("Supply impact not computable",
-                         "the provider does not publish a consistent circulating-supply denominator"),
-}
-
 
 @dataclass
 class UnlockAnalysis:
     unlock: UnlockEvent
-    bias: str
+    impact: str
     confidence: str
     headline: str
     body: str
+    scope: str = ""
+
+    @property
+    def bias(self) -> str:
+        """Backwards-compatible alias; the field is now `impact`."""
+        return self.impact
 
     def to_text_block(self) -> str:
-        return f"{self.headline}\nBias: {self.bias} — {self.confidence}\n{self.body}"
+        parts = [self.headline, f"Impact: {self.impact} — {self.confidence}", self.body]
+        if self.scope:
+            parts.append(self.scope)
+        return "\n".join(parts)
 
     def to_dict(self) -> dict:
         u = self.unlock
@@ -381,71 +381,65 @@ class UnlockAnalysis:
             "pct_total": u.pct_total,
             "unlock_type": u.unlock_type,
             "recipient": u.recipient,
-            "supply_impact": u.supply_impact,
-            "supply_impact_reason": u.supply_impact_reason,
-            "bias": self.bias,
+            "impact": self.impact,
             "confidence": self.confidence,
             "headline": self.headline,
             "body": self.body,
+            "scope": self.scope,
         }
 
 
-def _usd(value: float) -> str:
-    if value >= 1e9:
-        return f"${value/1e9:.2f}B"
-    if value >= 1e6:
-        return f"${value/1e6:.2f}M"
-    return f"${value/1e3:.1f}K"
+def analyze_unlock_event(unlock: UnlockEvent, variant: int = 0) -> UnlockAnalysis:
+    """Build a descriptive, token-specific note.
 
+    The body comes from tone.UNLOCK_CONTEXT where a documented fact exists for
+    that symbol, otherwise from the arithmetic alone. Every note ends with an
+    explicit scope so a reader cannot mistake it for a market-wide call.
+    """
+    from .tone import unlock_impact, unlock_narrative, unlock_scope, unlock_tranche_key
 
-def analyze_unlock_event(unlock: UnlockEvent) -> UnlockAnalysis:
     u = unlock
-    impact = u.supply_impact or "DATA_UNAVAILABLE"
-    label, qualifier = IMPACT_TEXT.get(impact, IMPACT_TEXT["DATA_UNAVAILABLE"])
+    tier, reason = unlock_impact(
+        u.pct_circulating, u.usd_value, u.daily_volume_usd, u.recipient, u.unlock_type
+    )
 
     if u.pct_circulating is not None:
-        headline = (f"[UNLOCK] {u.token_symbol} Token Unlock — "
-                    f"{u.pct_circulating:.2f}% of Circulating Supply")
+        headline = f"{u.token_symbol} — {u.pct_circulating:.2f}% of float"
     elif u.pct_total is not None:
-        headline = (f"[UNLOCK] {u.token_symbol} Token Unlock — "
-                    f"{u.pct_total:.2f}% of Total Supply")
+        headline = f"{u.token_symbol} — {u.pct_total:.2f}% of total supply"
     else:
-        headline = f"[UNLOCK] {u.token_symbol} Token Unlock — Supply % N/A"
+        headline = f"{u.token_symbol} — supply share not computable"
 
-    if impact == "HIGH":
-        bias = f"BEARISH — Individual Token"
-        conf = CONF_HIGH if u.pct_circulating and u.daily_volume_usd else CONF_MODERATE
-    elif impact == "MODERATE":
-        bias = "CAUTIOUS — Individual Token"
-        conf = CONF_MODERATE
-    elif impact == "LOW":
-        bias = "NEUTRAL — Individual Token"
-        conf = CONF_MODERATE
-    else:
-        bias = "UNCERTAIN — Individual Token"
-        conf = CONF_LOW
+    confidence = CONF_HIGH if (u.pct_circulating is not None and u.provenance.data_quality
+                               in ("VERIFIED", "CROSS-CHECKED")) else CONF_MODERATE
+    if u.pct_circulating is None:
+        confidence = CONF_LOW
 
-    parts: list[str] = []
-    parts.append(f"{label}: the tranche adds {u.amount_display} {u.token_symbol}"
-                 f"{' (~' + u.usd_display + ')' if u.usd_value else ''}, {qualifier}.")
-    if u.supply_impact_reason:
-        parts.append(u.supply_impact_reason)
-    if u.daily_volume_usd and u.usd_value:
-        ratio = u.usd_value / u.daily_volume_usd
-        vol_display = _usd(u.daily_volume_usd)
-        if ratio >= 1:
-            parts.append(f"Against roughly {vol_display} of daily traded value, absorbing the "
-                         f"release at current liquidity would take more than a single session.")
-        else:
-            parts.append(f"Against roughly {vol_display} of daily traded value, the tranche is "
-                         f"small enough that liquidity alone does not force a distressed reaction.")
-    if u.recipient:
-        parts.append(f"Recipients are {u.recipient.lower()}; whether they distribute or hold "
-                     f"is the swing factor, and the schedule alone does not prove selling.")
-    parts.append("Impact is token-specific and should not be generalised to BTC.")
+    body = unlock_narrative(u.token_symbol, tier, reason, u.pct_circulating, variant)
+    return UnlockAnalysis(
+        unlock=u,
+        impact=tier,
+        confidence=confidence,
+        headline=headline,
+        body=f"{reason.capitalize() if reason else 'Supply share unavailable'}. {body}",
+        scope=unlock_scope(unlock_tranche_key(u.token_symbol, u.unlock_date_wib,
+                                              u.unlock_amount, variant), variant),
+    )
 
-    return UnlockAnalysis(unlock=u, bias=bias, confidence=conf,
-                          headline=headline, body=" ".join(p.strip() for p in parts if p))
+
+def analyze_unlock_events(unlocks: list[UnlockEvent]) -> list[UnlockAnalysis]:
+    """Analyse every unlock, rotating per-symbol variants.
+
+    A token that unlocks twice in one week needs distinct notes, so the variant
+    counter is per symbol rather than per list index.
+    """
+    seen: dict[str, int] = {}
+    out: list[UnlockAnalysis] = []
+    for u in unlocks:
+        n = seen.get(u.token_symbol, 0)
+        seen[u.token_symbol] = n + 1
+        out.append(analyze_unlock_event(u, variant=n))
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -481,23 +475,23 @@ class WeeklyOutlook:
 ## B. Cryptocurrency Supply Events
 {self.supply_events}
 
-## C. Bitcoin Outlook
-**Weekly fundamental bias:** {self.btc_bias}
+## C. BTC Transmission Channels
+**Week profile:** {self.btc_bias}
 
-**Primary upside catalysts**
+**If a release prints below consensus**
 {bullets(self.btc_upside)}
 
-**Primary downside catalysts**
+**If a release prints above consensus**
 {bullets(self.btc_downside)}
 
 **Important volatility windows**
 {bullets(self.volatility_windows)}
 
-**What would invalidate this bias**
+**What this framing does not cover**
 {bullets(self.invalidation)}
 
-## D. Overall Risk Environment
-**Classification:** {self.risk_regime}
+## D. Measured Week Profile
+**Counts:** {self.risk_regime}
 
 {self.risk_reason}
 
@@ -512,6 +506,7 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
                          macro_events: list[MacroEvent],
                          unlock_events: list[UnlockEvent]) -> WeeklyOutlook:
     from .timezone_handler import format_wib_time
+    from datetime import date
 
     def day_name(iso: str) -> str:
         from datetime import date
@@ -538,26 +533,26 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
     if inflation:
         macro_bits.append(
             f"Inflation coverage is {', '.join(a.event.short_name for a in inflation)}, covering both the "
-            f"headline and core PCE measures. The binding question is whether core services inflation keeps "
-            f"the Fed on hold rather than whether the headline falls.")
+            f"headline and core PCE measures. Core services is the slower-moving half of that pair, so the "
+            f"core print usually moves the rate path more than the headline does.")
     if employment:
         macro_bits.append(
             f"Labour data ({', '.join(a.event.short_name for a in employment)}) arrives in a holiday-shortened "
-            f"week, so positioning is thin and the reaction function is more about the December FOMC than "
-            f"about the print itself.")
+            f"week; thinner positioning means the same surprise can produce a wider tape reaction than in a "
+            f"full session.")
     if activity:
         macro_bits.append(
-            f"Activity releases ({', '.join(a.event.short_name for a in activity)}) frame the growth side of "
-            f"the trade-off; revisions to the GDP mix carry more information than the second-estimate headline.")
+            f"Activity releases ({', '.join(a.event.short_name for a in activity)}) cover the growth side; on a "
+            f"second estimate the revision to the composition carries more information than the headline number.")
     if policy:
         macro_bits.append(
-            "Policy communication is qualitative this week (no rate decision), so it influences the narrative "
-            "around the 8-9 December FOMC rather than the level of rates.")
+            "Policy communication is qualitative this week (no rate decision), so it moves expectations for the "
+            "9 December FOMC rather than the policy rate itself.")
     if no_consensus:
         macro_bits.append(
             f"{len(no_consensus)} of the week's {len(macro_analyses)} releases have no published consensus "
             f"({', '.join(a.event.short_name for a in no_consensus)}), so they are treated as surprise-driven "
-            f"and are not used to anchor the weekly bias.")
+            f"rather than measured against a published bar.")
     macro_bits.append(
         "USD and front-end Treasury yields remain the operative transmission channel into crypto; a "
         "rate-expectations shift matters more for BTC than the raw growth numbers.")
@@ -585,9 +580,8 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
         high = [u for u in unlock_events if u.supply_impact == "HIGH"]
         if high:
             supply_bits.append(
-                f"{', '.join(u.token_symbol for u in high)} carry the highest supply-overhang "
-                f"classification. That is a dilution risk for those tokens specifically, not evidence "
-                f"of broad-market selling.")
+                f"{', '.join(u.token_symbol for u in high)} have the largest scheduled increase in tradable "
+                f"float this week. That figure applies to those tokens only; it says nothing about BTC.")
     else:
         supply_bits.append("No material token unlock falls inside this reporting week.")
     supply_bits.append(
@@ -595,17 +589,17 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
         "token-level risk, not as a BTC-level signal.")
 
     # ---- C. BTC --------------------------------------------------------
-    bearish = [a for a in macro_analyses if a.bias == BIAS_BEARISH]
-    vol = [a for a in macro_analyses if a.bias == BIAS_VOL]
-    bullish_q = [a for a in macro_analyses if a.bias == BIAS_BULLISH]
-    conditional = [a for a in macro_analyses if a.bias == BIAS_CONDITIONAL]
+    bearish = [a for a in macro_analyses if a.impact == BIAS_BEARISH]
+    vol = [a for a in macro_analyses if a.impact == BIAS_VOL]
+    bullish_q = [a for a in macro_analyses if a.impact == BIAS_BULLISH]
+    conditional = [a for a in macro_analyses if a.impact == BIAS_CONDITIONAL]
 
-    if len(bearish) > len(bullish_q) and vol:
-        btc_bias = "NEUTRAL-TO-CAUTIOUS — event risk skews to volatility rather than direction"
-    elif vol:
-        btc_bias = "NEUTRAL WITH ELEVATED VOLATILITY — no clean directional edge from the calendar"
+    n_hi = len(highs)
+    if n_hi == 0:
+        btc_bias = f"No high-relevance release this week · {len(macro_analyses)} scheduled in total"
     else:
-        btc_bias = "NEUTRAL — no dominant macro catalyst identified in this week"
+        btc_bias = (f"{n_hi} high-relevance release(s) · {len(macro_analyses)} total · "
+                    f"{len(no_consensus)} without a published consensus")
 
     upside: list[str] = []
     downside: list[str] = []
@@ -613,25 +607,28 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
 
     for a in macro_analyses:
         if a.klass == "INFLATION":
-            ref = f" than the {a.event.forecast} consensus" if a.event.forecast else ""
-            use = (f" on {day_name(a.event.date_wib)}"
-                   if a.event.date_wib else "")
-            upside.append(f"A cooler-than-expected {a.event.short_name} print{use}{ref} — "
-                          f"lowers the expected policy path.")
-            downside.append(f"A hotter-than-expected {a.event.short_name} print{use}{ref} — "
-                            f"revives hold/hike expectations.")
+            ref = f" vs {a.event.forecast} consensus" if a.event.forecast else " (no consensus published)"
+            use = (f" on {day_name(a.event.date_wib)}" if a.event.date_wib else "")
+            upside.append(f"{a.event.short_name}{use} prints below{ref} — the gap itself moves "
+                          f"the expected policy path; crypto trades it through USD and front-end yields.")
+            downside.append(f"{a.event.short_name}{use} prints above{ref} — same channel, "
+                            f"opposite sign on the rate path.")
         if a.klass == "EMPLOYMENT" and a.event.forecast:
-            downside.append(f"A firmer {a.event.short_name} outcome than {a.event.forecast} — delays easing.")
-            upside.append(f"A softer {a.event.short_name} outcome than {a.event.forecast} — supports easing "
-                          f"expectations, unless the miss is large enough to read as recession.")
+            downside.append(f"{a.event.short_name} above {a.event.forecast} — pushes out the implied "
+                            f"easing date.")
+            upside.append(f"{a.event.short_name} below {a.event.forecast} — pulls the implied easing "
+                          f"date forward, unless the miss is large enough to read as contraction.")
         if a.klass == "POLICY":
-            upside.append(f"Dovish tone in the {a.event.short_name} on {day_name(a.event.date_wib)} — "
-                          f"improves the liquidity narrative.")
-            downside.append(f"Hawkish tone in the {a.event.short_name} — pushes real yields and USD higher.")
+            upside.append(f"{a.event.short_name} on {day_name(a.event.date_wib)} reads dovish — "
+                          f"lowers real yields; crypto's channel is liquidity, not the level itself.")
+            downside.append(f"{a.event.short_name} reads hawkish — raises real yields and USD through "
+                            f"the same channel.")
     if not upside:
-        upside.append("No calendar-driven upside catalyst identified; flows and positioning dominate.")
+        upside.append("No release in this window carries a published consensus; "
+                      "flow and positioning are the remaining variables.")
     if not downside:
-        downside.append("No calendar-driven downside catalyst identified; flows and positioning dominate.")
+        downside.append("No release in this window carries a published consensus; "
+                        "flow and positioning are the remaining variables.")
 
     for a in macro_analyses:
         if a.event.importance == "HIGH":
@@ -640,34 +637,37 @@ def build_weekly_outlook(week, macro_analyses: list[MacroAnalysis],
             windows.append(f"{a.event.short_name} — {when}")
 
     invalidation: list[str] = []
-    if bearish or vol:
-        invalidation.append("A clear downside inflation surprise combined with softening claims would flip the "
-                            "cautionary framing toward an easing-led risk bid.")
-    invalidation.append("A macro-driven repricing of the December FOMC path supersedes everything in this "
-                        "calendar-based view.")
-    invalidation.append("Large, sustained spot ETF flows or an idiosyncratic crypto event can dominate the "
-                        "macro calendar entirely for a full session.")
+    invalidation.append("Any release above prints outside its published range; the branches above "
+                        "name the channel, not the size of the move.")
+    invalidation.append("A repricing of the December FOMC path outside the calendar window "
+                        "changes the rate channel this note is keyed to.")
+    invalidation.append("Large, sustained spot ETF flows or an idiosyncratic crypto event can "
+                        "dominate the macro calendar for a full session.")
     if no_consensus:
-        invalidation.append(f"{len(no_consensus)} release(s) carry no publishable consensus, so their outcome "
-                            f"is unmodelled and can invalidate the weekly narrative in a single print.")
+        invalidation.append(f"{len(no_consensus)} release(s) carry no publishable consensus, so "
+                            f"their outcome is not bounded by the table above.")
 
-    # ---- D. risk regime ------------------------------------------------
-    if any(u.supply_impact == "HIGH" for u in unlock_events) and (vol or bearish):
-        regime = "MIXED / NEUTRAL — tilted defensive into event risk"
-        reason = ("Macro event risk and a high-overhang token unlock land in the same holiday-shortened week, "
-                  "which compresses liquidity and amplifies single-print reactions. Neither the macro nor the "
-                  "supply side provides a clean one-directional signal, so the honest classification is mixed.")
-    elif vol:
-        regime = "MIXED / NEUTRAL"
-        reason = ("Policy-adjacent releases dominate without a published consensus to beat, which produces "
-                  "two-sided volatility rather than a trend.")
-    else:
-        regime = "NEUTRAL"
-        reason = "No dominant macro or supply catalyst points consistently in one direction this week."
+    # ---- D. measured week profile (counts, not verdicts) ----------------
+    n_hi_events = len(highs)
+    n_no_cons = len(no_consensus)
+    top_unlock = max((u for u in unlock_events if u.pct_circulating is not None),
+                     key=lambda u: u.pct_circulating or 0, default=None)
+    holidays = [d for d in ("2026-11-26",) if week.contains(date.fromisoformat(d))]
 
-    caveat = ("Fundamental bias is not a trading signal. This calendar does not produce price targets, and "
-              "macro-calendar analysis alone cannot reliably predict BTC price. Confidence labels reflect data "
-              "completeness, not probability.")
+    parts = [f"{n_hi_events} high-relevance release(s)", f"{n_no_cons} without a published consensus",
+             f"{len(unlock_events)} unlock(s)"]
+    if top_unlock:
+        parts.append(f"largest {top_unlock.token_symbol} at {top_unlock.pct_circulating:.2f}% of float")
+    if holidays:
+        parts.append("US session shortened by the Thanksgiving holiday")
+    regime = " · ".join(parts)
+    reason = ("These are counts of scheduled items, not a market state. Where the macro prints land "
+              "relative to consensus, and whether unlock recipients transfer or hold, are the two "
+              "variables this note cannot resolve in advance.")
+
+    caveat = ("This is a schedule description, not a trading signal. It does not produce price targets, and "
+              "a macro calendar alone cannot predict BTC price. Confidence labels reflect data completeness, "
+              "not probability.")
 
     return WeeklyOutlook(
         week_label=week.label,

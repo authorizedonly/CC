@@ -37,19 +37,36 @@ def bundle():
     return macro, unlocks, macro_an, unlock_an
 
 
-def test_schedule_has_all_seven_days(bundle):
+def test_schedule_covers_every_day_with_events(bundle):
+    """Days with no activity are omitted rather than padded with 'no event'."""
     macro, unlocks, _, _ = bundle
     md = build_schedule_markdown(WEEK, macro, unlocks)
-    for abbr in ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"):
+    for abbr in ("MON", "TUE", "WED", "THU", "FRI", "SUN"):
         assert abbr in md
-    assert "TIMEZONE: WIB (UTC+7)" in md
+    assert "WIB (UTC+7)" in md
     assert "W48" in md
+    assert "No directional calls" in md
 
 
-def test_schedule_marks_empty_days(bundle):
+def test_schedule_omits_empty_days(bundle):
     macro, unlocks, _, _ = bundle
     md = build_schedule_markdown(WEEK, macro, unlocks)
-    assert "No Event" in md  # Saturday is genuinely empty this week
+    assert "SAT" not in md  # Saturday has no events this week
+
+
+def test_schedule_uses_card_layout(bundle):
+    macro, unlocks, _, _ = bundle
+    md = build_schedule_markdown(WEEK, macro, unlocks)
+    assert "Float   :" in md and "Impact  :" in md
+    assert "Read    :" in md
+    # aligned colon column, not pipe separators
+    assert "│" not in md
+
+
+def test_schedule_lines_fit_mobile_width(bundle):
+    macro, unlocks, _, _ = bundle
+    for line in build_schedule_markdown(WEEK, macro, unlocks).splitlines():
+        assert len(line) <= 64, f"line too wide ({len(line)}): {line}"
 
 
 def test_schedule_lines_contain_prev_and_est(bundle):
@@ -111,10 +128,12 @@ def test_outlook_contains_required_sections(bundle):
     outlook = build_weekly_outlook(WEEK, macro_an, unlock_an, macro, unlocks)
     md = outlook.to_markdown(week_display(WEEK))
     for section in ("A. Macro Environment", "B. Cryptocurrency Supply Events",
-                    "C. Bitcoin Outlook", "D. Overall Risk Environment"):
+                    "C. BTC Transmission Channels", "D. Measured Week Profile"):
         assert section in md
-    assert "Weekly fundamental bias" in md
-    assert outlook.risk_regime.split()[0] in {"RISK-ON", "RISK-OFF", "MIXED", "NEUTRAL"}
+    assert "Week profile" in md
+    # the week profile is a set of counts, not a directional state label
+    assert "release(s)" in outlook.risk_regime
+    assert outlook.risk_regime.split()[0].isdigit()
 
 
 def test_outlook_states_it_is_not_a_trading_signal(bundle):
