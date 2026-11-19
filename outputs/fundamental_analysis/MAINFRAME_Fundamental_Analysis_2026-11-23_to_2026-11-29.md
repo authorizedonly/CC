@@ -66,7 +66,7 @@ Fed Beige Book has neither a prior reading nor a consensus, so it cannot be meas
 
 > Qualitative survey; no consensus number exists
 
-**Channels:** hawkish -> real yields and the USD; dovish -> the expected liquidity path.
+**Channels:** hawkish → real yields and the USD; dovish → the expected liquidity path.
 
 ### INFL · 2 releases
 
@@ -78,7 +78,7 @@ The 3.1% prior reading is the sole reference for US Core PCE — no consensus wa
 
 > Fed's target inflation measure; core services is the sticky part
 
-**Channels:** below -> front-end yields; above -> an overshoot driven by one volatile component is discounted faster than a broad-based one.
+**Channels:** below → front-end yields; above → an overshoot driven by one volatile component is discounted faster than a broad-based one.
 
 #### US PCE Price Index (Headline, YoY) — consensus not published (prior 3.6%)
 `WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
@@ -124,7 +124,7 @@ Consensus repeats the 3.4% prior reading, so only a departure from that level is
 
 > Second estimate; the composition revision carries the news
 
-**Channels:** below -> the expected policy path rather than the activity level itself; above -> the front end of the curve.
+**Channels:** below → the expected policy path rather than the activity level itself; above → the front end of the curve.
 
 #### US Durable Goods Orders (MoM) — consensus not published (prior 1.9%)
 `WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  

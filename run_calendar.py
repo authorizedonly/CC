@@ -238,6 +238,54 @@ def completion_report(cfg: Config, week, assets: dict, outputs: dict,
     return "\n".join(lines)
 
 
+def print_discord_payload(outputs: dict, cfg) -> None:
+    """Show the exact messages the publisher would send, and their sizes.
+
+    A dry run that only prints the .md files is not a real check: the .md has no
+    ANSI escapes and no chunk boundaries, so it cannot show whether the card
+    arrived intact. This prints the serialised payloads — the same strings that
+    go into the HTTP body — and flags anything that would be rejected.
+    """
+    from src.text_report import (chunk_for_discord, discord_payload_size,
+                                 split_schedule_for_discord)
+
+    use_ansi = cfg.get("discord.use_ansi", True) and bool(outputs.get("schedule_ansi"))
+    card = outputs.get("schedule_ansi") if use_ansi else outputs.get("schedule", "")
+    messages: list[tuple[str, str]] = []
+
+    for msg in outputs.get("digest") or []:
+        messages.append(("digest", msg))
+    messages.append(("schedule header", "**MAINFRAME | WEEKLY SCHEDULE (WIB)**"))
+    for msg in split_schedule_for_discord(card, 1900, fence_lang="ansi" if use_ansi else ""):
+        messages.append(("schedule card", msg))
+    if cfg.get("discord.post_analysis", True):
+        for msg in chunk_for_discord("**MAINFRAME | FUNDAMENTAL ANALYSIS**\n"
+                                     + outputs.get("analysis", ""), 1900):
+            messages.append(("analysis", msg))
+    if cfg.get("discord.post_outlook", True):
+        for msg in chunk_for_discord("**MAINFRAME | WEEKLY OUTLOOK**\n"
+                                     + outputs.get("outlook", ""), 1900):
+            messages.append(("outlook", msg))
+
+    limit = int(cfg.get("discord.max_message_chars", 1900))
+    print()
+    print("=" * 78)
+    print(f"DISCORD PAYLOAD — {len(messages)} message(s). Nothing was sent.")
+    print("=" * 78)
+    worst = 0
+    for n, (kind, msg) in enumerate(messages, 1):
+        size = discord_payload_size(msg)
+        worst = max(worst, size)
+        flag = "  <-- TOO LARGE" if size > limit else ""
+        print(f"\n----- [{n}/{len(messages)}] {kind} · {size} bytes{flag} -----")
+        print(msg)
+    print()
+    print("=" * 78)
+    print(f"largest payload: {worst} bytes · limit {limit} · "
+          f"{'OK' if worst <= limit else 'FAIL'}")
+    print("=" * 78)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="MAINFRAME weekly crypto calendar generator",
@@ -253,6 +301,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="never touch the network; use cache or the verified snapshot only")
     parser.add_argument("--preview", action="store_true",
                         help="print the text schedule and analysis to stdout after generating")
+    parser.add_argument("--show", action="store_true",
+                        help="print every Discord message exactly as it would be sent, "
+                             "with its size, then exit (no webhook, no network)")
     parser.add_argument("--publish", action="store_true",
                         help="send image + messages to Discord (requires auto_post=true and credentials)")
     parser.add_argument("--config", default=None, help="path to an alternative config.json")
@@ -332,6 +383,9 @@ def main(argv: list[str] | None = None) -> int:
     if not args.quiet and not args.dry_run:
         print(completion_report(cfg, week, assets, outputs, publish_result,
                                 publisher.describe()))
+
+    if args.show:
+        print_discord_payload(outputs, cfg)
 
     if args.preview or args.dry_run:
         print()
