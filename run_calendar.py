@@ -57,10 +57,17 @@ def _fail(msg: str, code: int = 1) -> None:
     raise SystemExit(code)
 
 
-def build_assets_for_week(cfg: Config, week, refresh: bool = False) -> dict:
-    """Resolve, normalize, validate and analyse one week. Pure-ish; no I/O beyond cache."""
-    macro_res = resolve_dataset(cfg, "macro", week.label, allow_live=not refresh)
-    unlock_res = resolve_dataset(cfg, "unlocks", week.label, allow_live=not refresh)
+def build_assets_for_week(cfg: Config, week, refresh: bool = False,
+                          offline: bool = False) -> dict:
+    """Resolve, normalize, validate and analyse one week.
+
+    `refresh` bypasses the local cache but still prefers live data; `offline`
+    forbids the network entirely.
+    """
+    macro_res = resolve_dataset(cfg, "macro", week.label,
+                                allow_live=not offline, bypass_cache=refresh)
+    unlock_res = resolve_dataset(cfg, "unlocks", week.label,
+                                 allow_live=not offline, bypass_cache=refresh)
 
     macro_events: list[MacroEvent] = collect_macro_events(macro_res, week)
     unlock_events: list[UnlockEvent] = collect_unlocks(unlock_res, week)
@@ -227,7 +234,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true",
                         help="validate and analyse without writing files")
     parser.add_argument("--refresh-data", action="store_true",
-                        help="force a live re-fetch instead of using the local cache")
+                        help="bypass the local cache and re-fetch live data (falls back if unreachable)")
+    parser.add_argument("--offline", action="store_true",
+                        help="never touch the network; use cache or the verified snapshot only")
     parser.add_argument("--preview", action="store_true",
                         help="print the text schedule and analysis to stdout after generating")
     parser.add_argument("--publish", action="store_true",
@@ -262,7 +271,8 @@ def main(argv: list[str] | None = None) -> int:
     _log(f"reporting week {week.label} ({week.display_title})")
 
     try:
-        assets = build_assets_for_week(cfg, week, refresh=args.refresh_data)
+        assets = build_assets_for_week(cfg, week, refresh=args.refresh_data,
+                                      offline=args.offline)
     except Exception as exc:  # noqa: BLE001
         if args.verbose if hasattr(args, "verbose") else False:
             traceback.print_exc()

@@ -141,8 +141,17 @@ def _read_json(path: Path) -> dict:
 
 
 def resolve_dataset(cfg: Config, kind: str, week_label: str,
-                    allow_live: bool = True) -> FetchResult:
-    """Resolve macro or unlock data through http -> cache -> snapshot."""
+                    allow_live: bool = True,
+                    bypass_cache: bool = False) -> FetchResult:
+    """Resolve macro or unlock data through http -> cache -> snapshot.
+
+    `allow_live` and `bypass_cache` are deliberately independent:
+      * allow_live=False  -> never touch the network (offline/CI-safe reads)
+      * bypass_cache=True -> skip the local cache and re-fetch live
+
+    Conflating them was a bug: --refresh-data used to disable the live fetch
+    instead of forcing it, so "refresh" quietly guaranteed stale data.
+    """
     ttl = float(cfg.get("providers.cache_ttl_hours", 12))
     cache_file = _cache_path(cfg, kind, week_label)
 
@@ -162,7 +171,7 @@ def resolve_dataset(cfg: Config, kind: str, week_label: str,
             cache_file.write_text(json.dumps(live.payload, indent=2), encoding="utf-8")
             return live
 
-    if _cache_is_fresh(cache_file, ttl):
+    if not bypass_cache and _cache_is_fresh(cache_file, ttl):
         return FetchResult(payload=_read_json(cache_file), origin="cache",
                            note=f"Local cache (fresh < {ttl:g}h)", is_live=False)
 

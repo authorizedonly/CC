@@ -20,7 +20,7 @@ pip install -r requirements.txt          # Pillow only
 python run_calendar.py --week next        # generate the next Mon–Sun week
 python run_calendar.py --week 2026-11-23  # generate the week containing that date
 python run_calendar.py --status           # show provider + Discord configuration
-python -m pytest tests -q                 # 72 tests
+python -m pytest tests -q                 # 85 tests
 ```
 
 Everything is written to `outputs/`. Nothing is sent to Discord unless you
@@ -32,7 +32,8 @@ explicitly ask for it.
 |---|---|
 | `--week next\|current\|YYYY-MM-DD` | Reporting week. Default `next` = the next Monday-to-Sunday not yet started, evaluated in WIB. |
 | `--dry-run` | Validate and analyse, print outputs to stdout, write nothing. |
-| `--refresh-data` | Force a live re-fetch instead of using the local cache. |
+| `--refresh-data` | Bypass the local cache and re-fetch live data (falls back to cache/snapshot if unreachable). |
+| `--offline` | Never touch the network; use the cache or verified snapshot only. |
 | `--preview` | Generate files, then print schedule + analysis + outlook. |
 | `--publish` | Send image and messages to Discord. Requires `discord.auto_post = true` **and** credentials in the environment. |
 | `--status` | Print provider/Discord status as JSON and exit. |
@@ -41,6 +42,28 @@ explicitly ask for it.
 Exit codes: `0` success · `1` validation error · `2` publish failure.
 
 ---
+
+## Readability
+
+The calendar targets WCAG AA for all text. Two rules are enforced by tests, not
+by eyeball:
+
+* **Contrast ≥ 4.5:1** for every text colour against both the page background
+  and the card background (`test_all_text_colours_meet_wcag_aa`).
+* **Glyph fallback**: Inter ships as a latin subset and has no `→` or `≈`, so
+  `src/fonts.py` resolves coverage per character and pulls those glyphs from
+  DejaVu. Rendering Inter alone produces tofu boxes.
+
+| token | vs bg | vs card | use |
+|---|---|---|---|
+| `TEXT` | 16.6 | 14.6 | event names |
+| `TEXT_MUTED` | 9.1 | 8.0 | Prev/Est values |
+| `TEXT_DIM` | 6.5 | 5.6 | meta, footer |
+| `TEXT_FAINT` | 5.8 | 5.1 | micro labels |
+
+Type is Inter Regular / Medium / SemiBold so hierarchy comes from weight as
+well as colour. Labels are sentence case; only weekday abbreviations and
+tickers stay uppercase.
 
 ## Outputs
 
@@ -72,9 +95,11 @@ src/
   source_validation.py          provenance roll-up, findings, source manifest
   fundamental_analysis.py       bias/mechanism/scenario engine + weekly outlook
   text_report.py                schedule, analysis doc, Discord chunking
+  fonts.py                      Inter loading + per-glyph fallback to DejaVu
   calendar_renderer.py          PNG renderer (Pillow)
   discord_publisher.py          REST delivery, secret redaction
-tests/                          72 tests
+assets/fonts/                   Inter 400/500/600 (OFL-1.1) + DejaVu fallback
+tests/                          85 tests
 ```
 
 ### Data origins
@@ -220,6 +245,11 @@ Coverage highlights — these are the failure modes that actually bite:
 * **Rendering** — 2800×2100, dark background, not blank, survives an empty
   week, text measured and truncated rather than overlapped.
 * **Secrets** — `describe()` and `_scrub()` are asserted not to leak tokens.
+* **Refresh semantics** — `--refresh-data` must *attempt* the live provider;
+  a regression test pins the bug where `allow_live=not refresh` silently
+  guaranteed stale data.
+* **Contrast + glyphs** — palette ratios and Inter/DejaVu fallback are tested,
+  including that a line containing `→` shares the baseline of one that doesn't.
 
 ---
 

@@ -8,12 +8,10 @@ from PIL import Image, ImageDraw
 
 from src.calendar_renderer import (
     CalendarRenderer,
-    render_week,
     build_summary_tiles,
     default_holidays,
-    fit,
-    font,
     macro_to_card,
+    render_week,
     unlock_to_card,
 )
 from src.config import Config
@@ -67,14 +65,23 @@ def test_holiday_detection_for_thanksgiving():
     assert "2026-11-26" in default_holidays(WEEK)
 
 
-def test_fit_never_exceeds_budget():
+def test_truncation_never_exceeds_budget():
+    r = CalendarRenderer()
     img = Image.new("RGB", (10, 10))
     draw = ImageDraw.Draw(img)
-    f = font(30, bold=True)
     long_text = "Euro Area S&P Global Composite PMI (Flash)" * 2
-    out = fit(draw, long_text, f, 200)
-    assert draw.textlength(out, font=f) <= 200
+    out, _size = r._fit(draw, long_text, 30, "semibold", 200)
+    assert r._width(draw, out, 30, "semibold") <= 200
     assert out.endswith("…")
+
+
+def test_truncation_prefers_a_smaller_size_over_cutting_text():
+    """Full names should survive by stepping type down before ellipsis."""
+    r = CalendarRenderer()
+    draw = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    text = "EA Composite PMI"
+    out, size = r._fit(draw, text, 38, "semibold", 400)
+    assert out == text and size <= 38
 
 
 def test_unlock_card_uses_circulating_denominator_label(assets):
@@ -97,8 +104,8 @@ def test_summary_tiles_report_derived_values_only(assets):
     outlook = build_weekly_outlook(WEEK, macro_an, unlock_an, macro, unlocks)
     tiles = build_summary_tiles(macro, unlocks, outlook)
     labels = [t[0] for t in tiles]
-    assert "MACRO RELEASES" in labels and "TOKEN UNLOCKS" in labels
-    assert f"{len(unlocks)} events" in dict((t[0], t[1]) for t in tiles)["TOKEN UNLOCKS"]
+    assert "Macro releases" in labels and "Token unlocks" in labels
+    assert f"{len(unlocks)} events" in dict((t[0], t[1]) for t in tiles)["Token unlocks"]
 
 
 def test_renderer_survives_an_empty_week(tmp_path):
@@ -108,12 +115,15 @@ def test_renderer_survives_an_empty_week(tmp_path):
 
 
 def test_cards_do_not_overflow_column_width():
-    """Direct check that card text is clipped to the inner column width."""
-    r = CalendarRenderer()
+    """Card text must stay inside the column, even with an overlong title."""
     from src.calendar_renderer import Card
-    card = Card(kind="macro", micro="UNITED STATES", time="20:30",
+    r = CalendarRenderer()
+    card = Card(kind="macro", micro="United States", micro_short="US", time="20:30",
                 title="A Very Long Event Name That Cannot Possibly Fit In One Column",
                 values="Prev 123.45% → Est 678.90%", country_code="US")
-    img = Image.new("RGB", (600, 300))
+    img = Image.new("RGB", (620, 300), (17, 19, 21))
     draw = ImageDraw.Draw(img)
-    r._card(draw, 0, 600, 0, card, r.CARD_H)  # must not raise
+    # Card ends at x=560; nothing may paint past it into the dead zone.
+    r._card(draw, 0, 560, 0, card, r.CARD_H)   # must not raise
+    gutter = img.crop((562, 0, 620, r.CARD_H))
+    assert set(gutter.getdata()) == {(17, 19, 21)}
