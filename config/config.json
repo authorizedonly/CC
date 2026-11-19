@@ -26,7 +26,7 @@
     "overflow_strategy": "importance-then-overflow-label"
   },
   "discord": {
-    "auto_post": false,
+    "auto_post": true,
     "webhook_url_env": "MAINFRAME_DISCORD_WEBHOOK",
     "bot_token_env": "DISCORD_BOT_TOKEN",
     "channel_id_env": "DISCORD_CHANNEL_ID",
