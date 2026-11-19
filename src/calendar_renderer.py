@@ -60,20 +60,6 @@ COL_CYAN_BG = (21, 32, 38)
 COL_CYAN_BORDER = (32, 68, 84)
 COL_AMBER_BG = (44, 35, 24)
 
-#: Category hues. One per macro group, matching the Discord card so a reader who
-#: sees both is not learning two colour languages. Chosen to survive the dark
-#: panel background at AA contrast and to avoid encoding direction: green means
-#: "activity", not "good". Unlock keeps emerald, which is already its accent.
-COL_CAT = {
-    "UNLOCK": (60, 208, 152),      # emerald
-    "POLICY": (206, 138, 224),     # magenta
-    "INFLATION": (240, 122, 116),  # red
-    "EMPLOYMENT": (224, 190, 112), # yellow
-    "ACTIVITY": (122, 208, 152),   # green
-    "HOUSING": (122, 168, 232),    # blue
-    "SENTIMENT": (108, 198, 208),  # cyan
-}
-
 FLAG_COLORS = {
     "US": ((178, 34, 52), (238, 238, 238), (54, 54, 104)),
     "EU": ((24, 52, 138), (250, 205, 40), (24, 52, 138)),
@@ -96,11 +82,6 @@ class Card:
     detail: str = ""
     country_code: str = ""
     importance: str = "MEDIUM"
-    category: str = "SENTIMENT"
-
-    @property
-    def accent(self) -> tuple[int, int, int]:
-        return COL_CAT.get(self.category, COL_TEXT_DIM)
 
 
 COUNTRY_SHORT = {
@@ -121,27 +102,18 @@ def _val(v: Optional[str]) -> str:
     return v if v not in (None, "") else "N/A"
 
 
-#: Trader shorthand for the PNG row. The card is one text line wide, so the
-#: official title never fits; the analysis document carries the full name.
-from .tone import SHORT_LABEL, short_gloss  # noqa: E402
-
-
 def macro_to_card(ev: MacroEvent) -> Card:
-    from .fundamental_analysis import classify_event
-
-    # Rows print the value pair only; the label column is what the eye scans.
+    # Cards are width-constrained, so the abbreviation stays; the footer defines it.
     est = "N/A" if ev.forecast in (None, "") else ev.forecast
     return Card(
         kind="macro",
         micro=_micro_label(ev.country, ev.country_code),
         micro_short=_micro_label(ev.country, ev.country_code),
         time=("TBA" if not ev.time_known else ev.time_wib),
-        title=SHORT_LABEL.get(ev.short_name, ev.short_name),
-        values=f"prev {_val(ev.previous)} · est {est}",
-        detail=short_gloss(ev.short_name),
+        title=ev.short_name,
+        values=f"Prev {_val(ev.previous)}   ·   Est {est}",
         country_code=ev.country_code,
         importance=ev.importance,
-        category=classify_event(ev),
     )
 
 
@@ -158,22 +130,15 @@ def unlock_to_card(un: UnlockEvent) -> Card:
         micro_short="Unlock",
         time=("TBA" if un.time_wib == "TBA" else un.time_wib),
         title=un.token_symbol,
-        # Dollar size leads, matching the Discord card: it is the number a reader
-        # actually compares across rows.
-        values=(un.usd_display if un.usd_value else pct),
-        detail=(pct if un.usd_value else ""),
+        values=pct,
+        detail=(un.usd_display if un.usd_value else ""),
         importance="HIGH" if un.supply_impact in ("HIGH", "EXTREME") else "MEDIUM",
-        category="UNLOCK",
     )
 
 
 class CalendarRenderer:
-    #: One event is one row. ROW_H is the comfortable height; MIN_CARD_H is the
-    #: floor below which the row stops being readable and the layout must instead
-    #: cut content.
-    ROW_H = 52
-    ROW_H_MAX = 64
-    MIN_CARD_H = 30
+    CARD_H = 152
+    CARD_GAP = 15
 
     #: Below this a densified card loses its values row, so overflow is labelled
     #: instead of compressed. 152 is the default card height; 118 keeps three rows.
@@ -278,99 +243,64 @@ class CalendarRenderer:
         self._txt(draw, (self.w - m, ly + 8), note, 21, "regular", COL_TEXT_DIM, "ra")
         return rule_y + 74
 
-    # -- rows ---------------------------------------------------------------
-    #: Day reading order: supply events first, then macro groups from the ones
-    #: that move the rate path to the ones that only inform it.
-    CATEGORY_ORDER = ("UNLOCK", "POLICY", "INFLATION", "EMPLOYMENT", "ACTIVITY",
-                      "HOUSING", "SENTIMENT")
-    CATEGORY_LABEL = {
-        "UNLOCK": "UNLOCK", "POLICY": "FED", "INFLATION": "INFL",
-        "EMPLOYMENT": "JOBS", "ACTIVITY": "GROWTH", "HOUSING": "HOUSING",
-        "SENTIMENT": "SURVEY",
-    }
+    # -- cards -------------------------------------------------------------
+    def _card(self, draw, x0, x1, y, card: Card, height: int) -> int:
+        pad = 16
+        if card.kind == "unlock":
+            bg, border, accent = COL_EMERALD_BG, COL_EMERALD_BORDER, COL_EMERALD
+        else:
+            bg, border, accent = COL_CARD, COL_BORDER, (100, 107, 115)
 
-    def _group_header(self, draw, x0, x1, y, category: str) -> int:
-        """Bracketed group label plus a thin rule, the same shape as the chat card."""
-        colour = COL_CAT.get(category, COL_TEXT_DIM)
-        label = self.CATEGORY_LABEL.get(category, category)
-        self._txt(draw, (x0, y + 4), f"[{label}]", 19, "semibold", colour)
-        tw = self._width(draw, f"[{label}]", 19, "semibold")
-        dash_y = y + 15
-        for dx in range(int(x0 + tw + 12), int(x1), 6):
-            draw.line([dx, dash_y, dx + 3, dash_y], fill=(44, 49, 55), width=1)
-        return y + 30
+        draw.rounded_rectangle([x0, y, x1, y + height], radius=7, fill=bg,
+                               outline=border, width=1)
+        draw.rectangle([x0 + 1, y + 10, x0 + 4, y + height - 10], fill=accent)
 
-    def _row(self, draw, x0, x1, y, card: Card, height: int) -> int:
-        """One event as a single scannable line.
-
-        `TIME  LABEL        value · value  (gloss)` on one baseline, with a
-        category-coloured bar on the left edge. The previous three-line card put
-        every field on its own row, which is why a full week needed two screens
-        of scrolling; the same facts fit in a third of the height.
-        """
-        pad = 12
-        accent = card.accent
-        draw.rounded_rectangle([x0, y, x1, y + height], radius=6,
-                               fill=COL_CARD, outline=(38, 42, 47), width=1)
-        draw.rectangle([x0 + 1, y + 7, x0 + 3, y + height - 7], fill=accent)
-
-        left = x0 + pad + 6
+        left = x0 + pad + 9
         right = x1 - pad
         avail = right - left
         narrow = avail < 520
-        s_time, s_title, s_val = (19, 23, 19) if narrow else (21, 26, 22)
-        baseline = y + (height - (s_title + 8)) // 2
+        if narrow:
+            s_micro, s_time, s_title, s_val, s_detail = 20, 21, 30, 21, 19
+        else:
+            s_micro, s_time, s_title, s_val, s_detail = 22, 25, 38, 24, 22
 
-        # Width is allocated in priority order, because four fields compete for
-        # one line and whichever is measured last gets whatever is left. Time and
-        # label are fixed anchors; the value pair is the payload and must never be
-        # truncated; the gloss is the only field allowed to disappear, and it is
-        # dropped rather than clipped — "(11." at the panel edge is worse than no
-        # gloss at all.
-        time_w = 0
+        # Row 1 — micro label left, time right
+        micro_x = left
+        if card.country_code:
+            self._flag(draw, left, y + 17, card.country_code)
+            micro_x = left + 44
+        time_w = self._width(draw, card.time, s_time, "medium") + 16 if card.time else 0
+        micro_src = card.micro_short if narrow else card.micro
+        micro_text, _ = self._fit(draw, micro_src, s_micro, "regular", right - micro_x - time_w)
+        self._txt(draw, (micro_x, y + 15), micro_text, s_micro, "regular",
+                  COL_EMERALD if card.kind == "unlock" else COL_TEXT_FAINT)
+
         if card.time:
-            time_w = self._width(draw, card.time, s_time, "medium") + 14
-            self._txt(draw, (left, baseline + 3), card.time, s_time, "medium", COL_TEXT_DIM)
+            self._txt(draw, (right, y + 12), card.time, s_time, "medium",
+                      COL_EMERALD if card.kind == "unlock" else COL_TEXT_MUTED, "ra")
 
-        label_x = left + time_w
-        max_label = int(avail * (0.30 if narrow else 0.26))
-        label, s_title = self._fit(draw, card.title, s_title, "semibold", max_label)
-        label_w = self._width(draw, label, s_title, "semibold") + 16
-        self._txt(draw, (label_x, baseline), label, s_title, "semibold", COL_TEXT)
+        # Row 2 — title, semibold, this is the primary read target
+        title, s_title = self._fit(draw, card.title, s_title, "semibold", avail)
+        self._txt(draw, (left, y + 50), title, s_title, "semibold", COL_TEXT)
 
-        val_x = label_x + label_w
-        value_w = self._width(draw, card.values, s_val, "regular")
-        room_for_gloss = right - (val_x + value_w) - 12
+        # Row 3 — values (muted) + optional detail (right, accent)
+        detail_w = 0
+        if card.detail:
+            detail_w = self._width(draw, card.detail, s_detail, "medium") + 16
+            self._txt(draw, (right, y + height - 44), card.detail, s_detail, "medium",
+                      COL_EMERALD_SOFT if card.kind == "unlock" else COL_TEXT_MUTED, "ra")
 
-        gloss = card.detail
-        gloss_w = 0
-        if gloss and not narrow:
-            want = self._width(draw, f"({gloss})", s_val, "regular")
-            if want <= room_for_gloss:
-                gloss_w = want + 8
-            elif room_for_gloss >= 130:
-                gloss_w = room_for_gloss          # long gloss: truncate with an ellipsis
-            # else: no room — omit entirely rather than print a stub
-        if gloss_w:
-            gloss_t, s_g = self._fit(draw, f"({gloss})", s_val, "regular", gloss_w - 8)
-            # Right-anchored: the gloss is measured from the panel edge inwards,
-            # so drawing it left-anchored at that x ran it out of the panel.
-            self._txt(draw, (right, baseline + 2), gloss_t, s_g, "regular",
-                      COL_TEXT_FAINT, "ra")
+        values, s_val = self._fit(draw, card.values, s_val, "regular", avail - detail_w)
+        self._txt(draw, (left, y + height - 46), values, s_val, "regular",
+                  COL_TEXT_MUTED if card.kind != "unlock" else COL_EMERALD_SOFT)
 
-        # The value pair is fitted only into space that is actually free, so it
-        # never runs underneath the gloss.
-        values, s_val = self._fit(draw, card.values, s_val, "regular",
-                                  max(80, avail - time_w - label_w - gloss_w - 10))
-        colour = COL_EMERALD_SOFT if card.kind == "unlock" else COL_TEXT_MUTED
-        self._txt(draw, (val_x, baseline + 2), values, s_val, "regular", colour)
         return y + height
 
     def _empty_card(self, draw, x0, x1, y, height) -> int:
-        draw.rounded_rectangle([x0, y, x1, y + height], radius=6,
+        draw.rounded_rectangle([x0, y, x1, y + height], radius=7,
                                fill=(22, 24, 27), outline=(34, 37, 41), width=1)
-        self._txt(draw, ((x0 + x1) // 2, y + height // 2 - 12), "No event",
-                  22, "regular", (105, 112, 120), "ma")
+        self._txt(draw, ((x0 + x1) // 2, y + height // 2 - 16), "No event",
+                  26, "regular", (105, 112, 120), "ma")
         return y + height
 
     # -- summary panel -----------------------------------------------------
@@ -464,58 +394,53 @@ class CalendarRenderer:
                     cards.append(macro_to_card(ev))
 
                 if not cards:
-                    self._empty_card(draw, x0 + 14, x1 - 14, y, 52)
+                    self._empty_card(draw, x0 + 14, x1 - 14, y, self.CARD_H)
                     continue
 
-                # Group in reading order. The groups are the structure: a day is
-                # read as a few short lists, not as one flat run of rows.
-                groups: list[tuple[str, list[Card]]] = []
-                for cat in self.CATEGORY_ORDER:
-                    members = [c for c in cards if c.category == cat]
-                    if members:
-                        groups.append((cat, members))
+                row_limit = row_top + row_h - 36
+                stride = self.CARD_H + self.CARD_GAP
+                capacity = max(1, (row_limit - y) // stride)
 
-                # Event count on the day header, matching the chat card: it tells
-                # the reader how much follows before they start scanning.
-                # The holiday badge occupies the right end of this row when it is
-                # present, so the count sits left of it rather than under it.
-                cnt = f"{len(cards)} event" + ("" if len(cards) == 1 else "s")
-                cnt_x = x1 - 20
-                if is_holiday:
-                    cnt_x = x1 - 20 - self._width(draw, "US holiday", 19, "medium") - 34
-                self._txt(draw, (cnt_x, row_top + 6), cnt, 19, "regular",
-                          COL_TEXT_FAINT, "ra")
+                if len(cards) > capacity:
+                    # Dense day: two sub-columns so every event stays visible at
+                    # a readable size instead of being truncated away.
+                    inner_gap = 14
+                    mid = (x1 - x0) // 2
+                    lx0, lx1 = x0 + 14, x0 + mid - inner_gap // 2
+                    rx0, rx1 = x0 + mid + inner_gap // 2, x1 - 14
 
-                row_limit = row_top + row_h - 30
-                avail = row_limit - y
-                # Costs of the layout: one header per group, one row per event.
-                header_h, gap = 26, 6
-                need = sum(header_h + gap for _ in groups)
-                n_rows = len(cards)
-                # Distance from one row's top to the next row's top.
-                # Use the space that is actually available: a day with two
-                # events in a tall panel should not look like a sparse list.
-                inner = min(self.ROW_H_MAX, (avail - need) // n_rows)
-                inner = max(self.MIN_CARD_H, inner)
-                row_h_used = inner - gap
-                header_h_used = min(header_h, max(16, header_h - max(0, (self.MIN_CARD_H - 0)) + 0))
-                if need + n_rows * inner > avail:
-                    # Still too tall: shrink the header band before the rows,
-                    # because a cramped row is unreadable and a tight header is not.
-                    deficit = need + n_rows * inner - avail
-                    header_h_used = max(14, header_h - deficit // max(1, len(groups)))
-                    need = sum(header_h_used + gap for _ in groups)
-                    inner = max(22, (avail - need) // n_rows)
-
-                cursor = y
-                for cat, members in groups:
-                    cursor = self._group_header(draw, x0 + 18, x1 - 18, cursor, cat)
-                    for card in members:
-                        if cursor + row_h_used > row_limit:
-                            break
-                        self._row(draw, x0 + 14, x1 - 14, cursor, card, row_h_used)
-                        cursor += inner
-                    cursor += 2
+                    # Rows needed if we split evenly across the two sub-columns.
+                    # Cards are compressed to fit rather than dropped: a slightly
+                    # shorter card still reads, a missing event does not exist.
+                    rows = (len(cards) + 1) // 2
+                    span = row_limit - y
+                    card_h = min(self.CARD_H, (span - (rows - 1) * self.CARD_GAP) // rows)
+                    if card_h >= self.MIN_DENSE_CARD_H:
+                        half = rows
+                        for card in cards[:half]:
+                            y = self._card(draw, lx0, lx1, y, card, card_h) + self.CARD_GAP
+                        ry = row_top + 50
+                        for card in cards[half:]:
+                            ry = self._card(draw, rx0, rx1, ry, card, card_h) + self.CARD_GAP
+                    else:
+                        split = capacity * 2
+                        half = (split + 1) // 2
+                        for card in cards[:half]:
+                            y = self._card(draw, lx0, lx1, y, card, self.CARD_H) + self.CARD_GAP
+                        ry = row_top + 50
+                        for card in cards[half:split]:
+                            ry = self._card(draw, rx0, rx1, ry, card, self.CARD_H) + self.CARD_GAP
+                        extra = len(cards) - split
+                        if extra > 0:
+                            self._txt(draw, (rx0 + 4, ry + 2), f"+{extra} more in schedule",
+                                      21, "regular", COL_TEXT_FAINT)
+                else:
+                    for card in cards[: self.max_cards]:
+                        y = self._card(draw, x0 + 14, x1 - 14, y, card, self.CARD_H) + self.CARD_GAP
+                    extra = max(0, len(cards) - self.max_cards)
+                    if extra > 0:
+                        self._txt(draw, (x0 + 20, y + 2), f"+{extra} more in schedule",
+                                  21, "regular", COL_TEXT_FAINT)
 
             if row_idx == 1 and summary_tiles:
                 x0 = int(m + 3 * (col_w + gap))

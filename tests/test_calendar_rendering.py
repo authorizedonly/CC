@@ -85,20 +85,16 @@ def test_truncation_prefers_a_smaller_size_over_cutting_text():
 
 
 def test_unlock_card_uses_circulating_denominator_label(assets):
-    """Dollar size is the value column; dilution is the gloss. Either way the
-    denominator has to be named, because "of float" and "of total" differ."""
     _, unlocks = assets
     card = unlock_to_card(unlocks[0])
-    assert "circ" in card.detail or "total" in card.detail
+    assert "circ" in card.values or "total" in card.values
 
 
 def test_macro_card_shows_est_na_when_forecast_missing(assets):
     macro, _ = assets
     missing = [e for e in macro if e.forecast is None]
     assert missing, "expected at least one event without a consensus"
-    # "est N/A" is the card's shorthand for "no consensus published"; the footer
-    # spells it out. Lowercase now, because the row reads as running text.
-    assert "est N/A" in macro_to_card(missing[0]).values
+    assert "Est N/A" in macro_to_card(missing[0]).values
 
 
 def test_summary_tiles_report_derived_values_only(assets):
@@ -124,10 +120,10 @@ def test_cards_do_not_overflow_column_width():
     r = CalendarRenderer()
     card = Card(kind="macro", micro="United States", micro_short="US", time="20:30",
                 title="A Very Long Event Name That Cannot Possibly Fit In One Column",
-                values="prev 123.45% → est 678.90%", country_code="US")
+                values="Prev 123.45% → Est 678.90%", country_code="US")
     img = Image.new("RGB", (620, 300), (17, 19, 21))
     draw = ImageDraw.Draw(img)
     # Card ends at x=560; nothing may paint past it into the dead zone.
-    r._row(draw, 0, 560, 0, card, r.ROW_H)   # must not raise
-    gutter = img.crop((562, 0, 620, r.ROW_H))
+    r._card(draw, 0, 560, 0, card, r.CARD_H)   # must not raise
+    gutter = img.crop((562, 0, 620, r.CARD_H))
     assert set(gutter.getdata()) == {(17, 19, 21)}
