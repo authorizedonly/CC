@@ -288,7 +288,16 @@ def main(argv: list[str] | None = None) -> int:
     outputs = write_outputs(cfg, week, assets, dry_run=args.dry_run)
 
     publish_result = {"status": "not attempted", "detail": None}
-    if args.publish:
+    if args.publish and args.dry_run:
+        # A dry run must never touch the network: that is what "dry" means.
+        publish_result = {"status": "skipped",
+                          "detail": "--dry-run given, so nothing was sent to Discord"}
+    elif args.publish and hard_errors:
+        # Refuse to publish a calendar that failed validation rather than posting
+        # numbers we already know are inconsistent.
+        publish_result = {"status": "blocked",
+                          "detail": f"{len(hard_errors)} validation error(s); fix before publishing"}
+    elif args.publish:
         enabled = bool(cfg.get("discord.auto_post", False))
         res = publisher.publish(outputs["paths"].get("png"),
                                 outputs["schedule"], outputs["analysis"], outputs["outlook"],

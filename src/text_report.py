@@ -124,6 +124,7 @@ def build_schedule_markdown(week: Week,
     lines.append("")
     lines.append(RULE)
     lines.append("Est: consensus · 'not published' = none found")
+
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -216,35 +217,172 @@ def build_analysis_markdown(week: Week,
 # Discord message chunking
 # ---------------------------------------------------------------------------
 
-def chunk_for_discord(text: str, limit: int = 1900) -> list[str]:
-    """Split on blank lines / headings, never mid-line, never inside a code block."""
-    if len(text) <= limit:
+#: Discord hard-limits a message to 2000 characters; config defaults to 1900.
+DISCORD_SAFE_LIMIT = 1900
+
+
+def discord_payload_size(text: str) -> int:
+    """Bytes Discord will actually receive for this content.
+
+    Not the same as len(text): `json.dumps` escapes non-ASCII to \\uXXXX, so the
+    `·`, `—` and `≈` in the card cost 6 bytes each. Sizing on raw characters
+    under-counts a typographic card by roughly 40% and gets the message rejected.
+    """
+    import json
+    return len(json.dumps({"content": text}, ensure_ascii=True).encode())
+
+
+def split_schedule_for_discord(markdown: str, limit: int = DISCORD_SAFE_LIMIT) -> list[str]:
+    """Split the schedule card into per-day fenced messages that stay aligned.
+
+    Splitting a monospace table anywhere except on a day boundary breaks the
+    columns, so days are packed greedily into messages that each carry their own
+    fence and a repeated header.
+    """
+    lines = markdown.rstrip("\n").splitlines()
+    if not lines:
+        return []
+
+    rule_idx = {i for i in range(len(lines) - 1) if set(lines[i + 1].strip()) == {"─"}}
+    day_starts = sorted(rule_idx)
+    if not day_starts:
+        # No day boundaries (unexpected shape): fall back to fence-aware chunking
+        # so every message still fits inside Discord's hard cap.
+        return chunk_for_discord(markdown.rstrip("\n"), limit)
+
+    header = lines[:day_starts[0]]
+    groups: list[list[str]] = []
+    for n, start in enumerate(day_starts):
+        stop = day_starts[n + 1] if n + 1 < len(day_starts) else len(lines)
+        group = lines[start:stop]
+        while group and not group[-1].strip():
+            group.pop()
+        if group:
+            groups.append(group)
+
+    # Discord's ceiling is on the *serialised* payload: newlines and quotes are
+    # escaped, which can add ~1 char per line. Reserve for that plus the fence.
+    cap = limit - 128
+
+    def wrap(chunk_lines: list[str]) -> str:
+        head = "\n".join(header).rstrip()
+        return f"```\n{head}\n\n" + "\n".join(chunk_lines).rstrip() + "\n```"
+
+    def fits(chunk_lines: list[str]) -> bool:
+        return discord_payload_size(wrap(chunk_lines)) <= cap
+
+    def emit(chunk_lines: list[str]) -> None:
+        """Wrap one day group; a day too large for one message is re-chunked."""
+        msg = wrap(chunk_lines)
+        if fits(chunk_lines):
+            messages.append(msg)
+            return
+        # A single day exceeds the cap on its own: split its body lines, keeping
+        # the header and a balanced fence on every piece.
+        head = ["\n".join(header).rstrip(), ""]
+        piece: list[str] = []
+        for line in chunk_lines:
+            trial = piece + [line]
+            if piece and discord_payload_size(wrap(piece)) > cap:
+                messages.append(wrap(piece))
+                piece = [line]
+            else:
+                piece = trial
+        if piece:
+            messages.append(wrap(piece))
+
+    messages: list[str] = []
+    pending: list[str] = []
+    for group in groups:
+        trial = pending + ([""] if pending else []) + group
+        if pending and not fits(trial):
+            emit(pending)
+            pending = list(group)
+        else:
+            pending = trial
+    if pending:
+        emit(pending)
+    # Hard guarantee: Discord rejects anything over the cap. A line longer than a
+    # whole message is the only remaining overflow case, so split that line.
+    out: list[str] = []
+    for msg in messages:
+        if discord_payload_size(msg) <= cap:
+            out.append(msg)
+            continue
+        inner = msg.strip()
+        if inner.startswith("```"):
+            inner = inner[3:]
+        if inner.endswith("```"):
+            inner = inner[:-3]
+        width = max(16, (cap // 7) - 8)
+        lines: list[str] = []
+        for line in inner.strip("\n").splitlines():
+            if len(line) <= width:
+                lines.append(line)
+            else:
+                lines.extend(line[i:i + width] for i in range(0, len(line), width))
+        piece: list[str] = []
+        for line in lines:
+            trial = piece + [line]
+            if piece and discord_payload_size("```\n" + "\n".join(trial) + "\n```") > cap:
+                out.append("```\n" + "\n".join(piece) + "\n```")
+                piece = [line]
+            else:
+                piece = trial
+        if piece:
+            out.append("```\n" + "\n".join(piece) + "\n```")
+    return out
+
+
+def _wrap_hard(line: str, width: int) -> list[str]:
+    """Break one indivisible line into pieces of at most `width` characters."""
+    return [line[i:i + width] for i in range(0, len(line), width)] or [""]
+
+
+def chunk_for_discord(text: str, limit: int = DISCORD_SAFE_LIMIT) -> list[str]:
+    """Split text into Discord-safe messages: no line split, fences balanced.
+
+    Sizing is on the serialised payload (see `discord_payload_size`), because `·`,
+    `—` and `≈` cost 6 bytes once JSON-escaped. Lines are packed greedily; any
+    chunk that inherits an open fence is closed, and the next chunk re-opens it,
+    so monospace survives the split. No line is ever dropped or duplicated.
+    """
+    budget = limit - 128
+    if discord_payload_size(text) <= budget:
         return [text]
 
+    # Break pathological lines first so packing never has to split one mid-line.
+    width = max(40, budget // 6)
+    lines: list[str] = []
+    for line in text.split("\n"):
+        lines.extend(_wrap_hard(line, width) if len(line) > width else [line])
+
+    fence_open = False
     chunks: list[str] = []
-    current = ""
-    for block in text.split("\n\n"):
-        candidate = (current + "\n\n" + block).strip() if current else block.strip()
-        if len(candidate) <= limit:
-            current = candidate
-            continue
-        if current:
-            chunks.append(current)
-        if len(block) <= limit:
-            current = block.strip()
-            continue
-        # A single oversized block: split on lines.
-        for line in block.split("\n"):
-            trial = (current + "\n" + line).strip() if current else line
-            if len(trial) <= limit:
-                current = trial
-            else:
-                if current:
-                    chunks.append(current)
-                current = line[:limit]
-    if current:
-        chunks.append(current)
-    return chunks
+    current: list[str] = []
+
+    def rendered(body: list[str], closes: bool) -> str:
+        text_ = "\n".join(body)
+        return text_ + ("\n```" if closes else "")
+
+    def flush() -> None:
+        nonlocal current
+        if not any(l.strip() for l in current):
+            current = []
+            return
+        chunks.append(rendered(current, fence_open))
+        current = ["```"] if fence_open else []
+
+    for line in lines:
+        is_fence = line.strip().startswith("```")
+        if current and discord_payload_size(rendered(current + [line], fence_open)) > budget:
+            flush()
+        current.append(line)
+        if is_fence:
+            fence_open = not fence_open
+    if any(l.strip() for l in current):
+        chunks.append(rendered(current, fence_open))
+    return [c for c in chunks if c.strip()]
 
 
 def build_schedule_plain(macro_events: Sequence[MacroEvent],

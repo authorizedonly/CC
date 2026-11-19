@@ -284,3 +284,8 @@ Coverage highlights — these are the failure modes that actually bite:
 ---
 
 *Fundamental research, not a trading signal. No price targets are produced.*
+
+## Discord
+
+See [DISCORD_SETUP.md](DISCORD_SETUP.md) for webhook/bot setup, the exact
+message layout, and why the schedule is split on day boundaries.

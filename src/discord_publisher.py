@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 from .config import Config
-from .text_report import chunk_for_discord
+from .text_report import chunk_for_discord, split_schedule_for_discord
 
 API_BASE = "https://discord.com/api/v10"
 
@@ -201,9 +201,19 @@ class DiscordPublisher:
                 result.messages_sent += 1
                 time.sleep(self.delay)
 
-            sections = []
+            # The schedule is a monospace table; splitting it anywhere but on a
+            # day boundary would shear its columns, so it uses its own splitter
+            # and is posted as one or more fenced, self-contained messages.
             if self.cfg.get("discord.post_schedule", True):
-                sections.append(("**MAINFRAME | WEEKLY SCHEDULE (WIB)**\n" + schedule_md))
+                self._send_text("**MAINFRAME | WEEKLY SCHEDULE (WIB)**")
+                result.messages_sent += 1
+                time.sleep(self.delay)
+                for chunk in split_schedule_for_discord(schedule_md, self.max_chars):
+                    self._send_text(chunk)
+                    result.messages_sent += 1
+                    time.sleep(self.delay)
+
+            sections = []
             if self.cfg.get("discord.post_analysis", True):
                 sections.append(("**MAINFRAME | FUNDAMENTAL ANALYSIS**\n" + analysis_md))
             if self.cfg.get("discord.post_outlook", True):
