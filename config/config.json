@@ -36,7 +36,8 @@
     "post_analysis": true,
     "post_outlook": true,
     "max_message_chars": 1900,
-    "inter_message_delay_seconds": 1.2
+    "inter_message_delay_seconds": 1.2,
+    "use_ansi": true
   },
   "scheduling": {
     "preferred_publish_weekday": "sunday",

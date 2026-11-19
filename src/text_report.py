@@ -5,6 +5,10 @@ from __future__ import annotations
 from datetime import date as date_cls
 from typing import Iterable, Sequence
 
+from .ansi import (
+    BOLD, CATEGORY_COLOR, CATEGORY_LABEL, DIM, FAINT, RESET, TIER_COLOR,
+    UNLOCK_ACCENT, pad_right, paint, visible_len,
+)
 from .event_normalizer import MacroEvent, UnlockEvent
 from .fundamental_analysis import MacroAnalysis, UnlockAnalysis, WeeklyOutlook, CONF_LOW
 from .timezone_handler import Week
@@ -78,8 +82,8 @@ def _wrap_block(text: str, indent: int, width: int = 60) -> list[str]:
 
 
 def _spread(left: str, right: str, width: int = 60) -> str:
-    """Left text with `right` pushed to the margin; falls back to two lines."""
-    gap = width - len(left) - len(right)
+    """Left text with `right` pushed to the margin; falls back to inline."""
+    gap = width - visible_len(left) - visible_len(right)
     return left + " " * gap + right if gap >= 2 else left
 
 
@@ -95,22 +99,39 @@ def _compact_reason(reason: str) -> str:
     return "; ".join(parts)
 
 
+#: Reading order for the schedule. Unlocks are supply events and come first;
+#: macro groups follow from the ones that move the rate path to the ones that
+#: only inform it. This ordering IS the categorisation, so it is explicit.
+CATEGORY_ORDER = ("UNLOCK", "POLICY", "INFLATION", "EMPLOYMENT", "ACTIVITY",
+                  "HOUSING", "SENTIMENT")
+
+
+def _category_of(klass: str) -> str:
+    return klass if klass in CATEGORY_ORDER else "SENTIMENT"
+
+
 def build_schedule_markdown(week: Week,
                             macro_events: Sequence[MacroEvent],
-                            unlock_events: Sequence[UnlockEvent]) -> str:
-    """Monospace card schedule, built for scanning rather than for completeness.
+                            unlock_events: Sequence[UnlockEvent],
+                            color: bool = False) -> str:
+    """Monospace card schedule, grouped by event category.
 
-    Hierarchy per event: the time anchors the left margin, the subject sits next
-    to it, and the single number that matters is pushed to the right margin, so
-    the eye can run straight down one column. Detail hangs two levels in.
+    Each day is ordered UNLOCK -> FED -> INFL -> JOBS -> GROWTH -> HOUSING ->
+    SURVEY, with an underlined category header, so a week reads as a few small
+    lists instead of one flat run. Within a category events stay chronological.
 
-    Old field labels (`Float:`, `Size:`, `Impact:`, `To:` repeated on every
-    event) were removed: 7 unlocks meant 28 identical labels and no landmarks.
+    `color=True` returns the same card with Discord ANSI escapes. It is used only
+    for the message that goes to Discord: the `.md` file stays escape-free, since
+    raw ESC bytes are unreadable in a text editor or on GitHub.
     """
+    from .fundamental_analysis import classify_event
     from .tone import read_note, unlock_impact
 
     WIDTH = 60
     RULE = "─" * WIDTH
+
+    def c(text: str, col: str) -> str:
+        return paint(text, col) if color else text
 
     by_day_macro: dict[str, list[MacroEvent]] = {}
     for ev in macro_events:
@@ -120,10 +141,10 @@ def build_schedule_markdown(week: Week,
         by_day_unlock.setdefault(un.unlock_date_wib, []).append(un)
 
     lines = [
-        "MAINFRAME · CRYPTO CALENDAR",
-        f"{week.month_label} · W{week.iso_week} · {week.monday:%d}–{week.sunday:%d} "
-        f"{week.sunday:%b} · WIB (UTC+7)",
-        f"{len(unlock_events)} token unlocks · {len(macro_events)} macro releases",
+        c("MAINFRAME · CRYPTO CALENDAR", BOLD),
+        c(f"{week.month_label} · W{week.iso_week} · {week.monday:%d}–{week.sunday:%d} "
+          f"{week.sunday:%b} · WIB (UTC+7)", DIM),
+        c(f"{len(unlock_events)} token unlocks · {len(macro_events)} macro releases", DIM),
         RULE,
     ]
 
@@ -137,41 +158,74 @@ def build_schedule_markdown(week: Week,
 
         count = len(day_unlocks) + len(day_macros)
         lines.append("")
-        lines.append(_spread(f"{day:%a %d %b}".upper(), str(count), WIDTH))
+        lines.append(_spread(c(f"{day:%a %d %b}".upper(), BOLD), c(str(count), DIM), WIDTH))
         lines.append(RULE)
 
-        for un in day_unlocks:
-            tier, reason = unlock_impact(un.pct_circulating, un.usd_value,
-                                         un.daily_volume_usd, un.recipient, un.unlock_type)
-            stamp = "TBA " if un.time_wib == "TBA" else un.time_wib
-            amount = (f"{un.unlock_amount / 1e9:.2f}B" if un.unlock_amount and un.unlock_amount >= 1e9
-                      else f"{un.unlock_amount / 1e6:.1f}M" if un.unlock_amount else "n/a")
-            share = (f"{un.pct_circulating:.2f}% float" if un.pct_circulating is not None
-                     else "float n/a")
-            vol = ""
-            if un.usd_value and un.daily_volume_usd:
-                vol = f" · {un.usd_value / un.daily_volume_usd:.1f}x vol"
-            lines.append("")
-            lines.append(_spread(f"  {stamp}  UNLOCK  {un.token_symbol}", share, WIDTH))
-            lines.extend(_wrap_block(
-                f"{amount} tok · {un.usd_display} · {tier}{vol}", 10, WIDTH))
-            if un.recipient:
-                lines.extend(_wrap_block(un.recipient, 10, WIDTH))
+        # -- categorised blocks ----------------------------------------
+        groups: list[tuple[str, list[MacroEvent]]] = []
+        if day_unlocks:
+            groups.append(("UNLOCK", []))
+        for klass in CATEGORY_ORDER:
+            members = [e for e in day_macros if _category_of(classify_event(e)) == klass]
+            if members:
+                groups.append((klass, members))
 
-        for ev in day_macros:
-            stamp = "TBA " if not ev.time_known else ev.time_wib
-            est = f"est {ev.forecast}" if ev.forecast not in (None, "") else "no estimate"
+        for cat, members in groups:
+            label = CATEGORY_LABEL.get(cat, "UNLOCK" if cat == "UNLOCK" else cat)
+            sub = f"{len(day_unlocks)}" if cat == "UNLOCK" else f"{len(members)}"
             lines.append("")
-            lines.append(_spread(f"  {stamp}  {ev.short_name}", est, WIDTH))
-            lines.extend(_wrap_block(f"prev {ev.previous or 'N/A'}", 10, WIDTH))
-            note = read_note(ev.short_name, ev.event_name)
-            if note:
-                lines.extend(_wrap_block(note, 10, WIDTH))
+            lines.append(_spread(
+                c(f"  {label}", UNLOCK_ACCENT if cat == "UNLOCK" else CATEGORY_COLOR.get(cat, DIM)),
+                c(sub, DIM), WIDTH))
+
+            if cat == "UNLOCK":
+                for un in day_unlocks:
+                    tier, _ = unlock_impact(un.pct_circulating, un.usd_value,
+                                            un.daily_volume_usd, un.recipient, un.unlock_type)
+                    stamp = "TBA " if un.time_wib == "TBA" else un.time_wib
+                    amount = (f"{un.unlock_amount / 1e9:.2f}B"
+                              if un.unlock_amount and un.unlock_amount >= 1e9
+                              else f"{un.unlock_amount / 1e6:.1f}M" if un.unlock_amount else "n/a")
+                    share = (f"{un.pct_circulating:.2f}% float" if un.pct_circulating is not None
+                             else "float n/a")
+                    # Exchange rate: value relative to the token's own daily volume —
+                    # how many sessions of trading the tranche equals.
+                    vol = (f" · {un.usd_value / un.daily_volume_usd:.1f}x vol"
+                           if un.usd_value and un.daily_volume_usd else "")
+                    lines.append(_spread(
+                        f"    {c(stamp, DIM)}  {c(un.token_symbol, BOLD)}",
+                        c(share, TIER_COLOR.get(tier, "")), WIDTH))
+                    lines.append(
+                        c(f"          {amount} tok · {un.usd_display} · {tier}{vol}", DIM))
+                continue
+
+            for ev in members:
+                stamp = "TBA " if not ev.time_known else ev.time_wib
+                est = (c(f"est {ev.forecast}", CATEGORY_COLOR.get(cat, ""))
+                       if ev.forecast not in (None, "") else c("no estimate", FAINT))
+                lines.append(_spread(f"    {c(stamp, DIM)}  {ev.short_name}", est, WIDTH))
+                prev = ev.previous or "N/A"
+                lines.append(c(f"          prev {prev}", DIM))
+                note = read_note(ev.short_name, ev.event_name)
+                if note:
+                    lines.extend(_wrap_block(note, 10, WIDTH))
 
     lines.append("")
     lines.append(RULE)
-    lines.append("no estimate = nothing published · x vol = value ÷ daily volume")
+    lines.append(c("no estimate = nothing published · x vol = value ÷ daily volume", DIM))
     return "\n".join(lines).rstrip() + "\n"
+
+
+def build_schedule_ansi(week: Week,
+                        macro_events: Sequence[MacroEvent],
+                        unlock_events: Sequence[UnlockEvent]) -> str:
+    """The coloured schedule body, WITHOUT fences.
+
+    Fencing is owned by `split_schedule_for_discord(..., fence_lang="ansi")` so a
+    chunk can close and re-open its own block. Adding fences here produced
+    messages with nested, unbalanced ``` pairs.
+    """
+    return build_schedule_markdown(week, macro_events, unlock_events, color=True)
 
 
 # ---------------------------------------------------------------------------
@@ -223,40 +277,63 @@ def build_analysis_markdown(week: Week,
                 lines.append(f"> **Provider discrepancy:** {u.provenance.discrepancy}")
             lines.append("")
 
+    # Grouped by category, in the same order as the schedule card, so the two
+    # documents read in the same sequence instead of two different ones.
+    from .fundamental_analysis import classify_event
+
+    # Grouped by category, in the same order as the schedule card, so the two
+    # documents read in one sequence instead of two different ones.
+    from .fundamental_analysis import classify_event
+
     lines.append("## Macroeconomic Events")
     lines.append("")
+    grouped: dict[str, list] = {}
     for a in macro_analyses:
-        ev = a.event
-        lines.append(f"### {a.headline}")
-        # Two fixed fact lines instead of four labelled ones: the reader scans the
-        # header once, then reads prose. Labels on every field were the monotony.
-        when = day_heading(ev.date_wib) + ("" if not ev.time_known else f" {ev.time_wib} WIB")
-        unit = "" if ev.unit in ("", None) else f" {ev.unit}"
-        prev = ev.previous if ev.previous else "N/A"
-        est = ev.forecast if ev.forecast else "not published"
-        lines.append(f"`{when}` · {ev.country} · **{a.impact}** · {a.confidence}  ")
-        lines.append(f"`prev {prev}` → `est {est}`{(' ' + unit) if unit else ''}"
-                     f" · {ev.provenance.data_quality}  ")
+        grouped.setdefault(_category_of(classify_event(a.event)), []).append(a)
+
+    # Index first: the reader sees the shape of the week before the detail.
+    index = " · ".join(f"{CATEGORY_LABEL.get(c, c)} {len(grouped[c])}"
+                       for c in CATEGORY_ORDER if c != "UNLOCK" and grouped.get(c))
+    if index:
+        lines.append(f"_{index}_")
         lines.append("")
-        gloss = meaning(ev.short_name)
-        channel = a.body
-        if gloss and channel.endswith(gloss.rstrip(".") + "."):
-            # The gloss was about to repeat the last sentence; drop it and use the
-            # shorter form in the header instead.
-            channel = channel[: -len(gloss.rstrip(".") + ".")].strip()
-        lines.append(channel)
-        if gloss:
-            lines.append("")
-            lines.append(f"> {gloss}")
-        if a.scenarios:
-            lines.append("")
-            lines.append("**Scenario framework**")
-            for i, s in enumerate(a.scenarios, 1):
-                lines.append(f"{i}. {s}")
-        if ev.provenance.discrepancy:
-            lines.append("")
-            lines.append(f"> **Note:** {ev.provenance.discrepancy}")
+
+    for cat in CATEGORY_ORDER:
+        members = grouped.get(cat)
+        if not members or cat == "UNLOCK":
+            continue
+        lines.append(f"### {CATEGORY_LABEL.get(cat, cat)} · {len(members)} release(s)")
         lines.append("")
+        for a in members:
+            ev = a.event
+            lines.append(f"#### {a.headline}")
+            # Two inline fact lines instead of four labelled ones: scan the header
+            # once, then read prose. A label on every field was the monotony.
+            when = day_heading(ev.date_wib) + ("" if not ev.time_known else f" {ev.time_wib} WIB")
+            unit = "" if ev.unit in ("", None) else f" {ev.unit}"
+            prev = ev.previous if ev.previous else "N/A"
+            est = ev.forecast if ev.forecast else "not published"
+            lines.append(f"`{when}` · {ev.country} · **{a.impact}** · {a.confidence}  ")
+            lines.append(f"`prev {prev}` → `est {est}`{unit}"
+                         f" · {ev.provenance.data_quality}  ")
+            lines.append("")
+            gloss = meaning(ev.short_name)
+            channel = a.body
+            if gloss and channel.endswith(gloss.rstrip(".") + "."):
+                channel = channel[: -len(gloss.rstrip(".") + ".")].strip()
+            lines.append(channel)
+            if gloss:
+                lines.append("")
+                lines.append(f"> {gloss}")
+            if a.scenarios:
+                lines.append("")
+                lines.append("**Scenario framework**")
+                for i, sc in enumerate(a.scenarios, 1):
+                    lines.append(f"{i}. {sc}")
+            if ev.provenance.discrepancy:
+                lines.append("")
+                lines.append(f"> **Note:** {ev.provenance.discrepancy}")
+            lines.append("")
 
     if findings:
         lines.append("## Data Quality Notes")
@@ -290,7 +367,8 @@ def discord_payload_size(text: str) -> int:
     return len(json.dumps({"content": text}, ensure_ascii=True).encode())
 
 
-def split_schedule_for_discord(markdown: str, limit: int = DISCORD_SAFE_LIMIT) -> list[str]:
+def split_schedule_for_discord(markdown: str, limit: int = DISCORD_SAFE_LIMIT,
+                               fence_lang: str = "") -> list[str]:
     """Split the schedule card into per-day fenced messages that stay aligned.
 
     Splitting a monospace table anywhere except on a day boundary breaks the
@@ -322,9 +400,11 @@ def split_schedule_for_discord(markdown: str, limit: int = DISCORD_SAFE_LIMIT) -
     # escaped, which can add ~1 char per line. Reserve for that plus the fence.
     cap = limit - 128
 
+    fence_open = "```" + fence_lang
+
     def wrap(chunk_lines: list[str]) -> str:
         head = "\n".join(header).rstrip()
-        return f"```\n{head}\n\n" + "\n".join(chunk_lines).rstrip() + "\n```"
+        return f"{fence_open}\n{head}\n\n" + "\n".join(chunk_lines).rstrip() + "\n```"
 
     def fits(chunk_lines: list[str]) -> bool:
         return discord_payload_size(wrap(chunk_lines)) <= cap
@@ -368,7 +448,9 @@ def split_schedule_for_discord(markdown: str, limit: int = DISCORD_SAFE_LIMIT) -
             out.append(msg)
             continue
         inner = msg.strip()
-        if inner.startswith("```"):
+        if inner.startswith(fence_open):
+            inner = inner[len(fence_open):]
+        elif inner.startswith("```"):
             inner = inner[3:]
         if inner.endswith("```"):
             inner = inner[:-3]
@@ -382,13 +464,13 @@ def split_schedule_for_discord(markdown: str, limit: int = DISCORD_SAFE_LIMIT) -
         piece: list[str] = []
         for line in lines:
             trial = piece + [line]
-            if piece and discord_payload_size("```\n" + "\n".join(trial) + "\n```") > cap:
-                out.append("```\n" + "\n".join(piece) + "\n```")
+            if piece and discord_payload_size(fence_open + "\n" + "\n".join(trial) + "\n```") > cap:
+                out.append(fence_open + "\n" + "\n".join(piece) + "\n```")
                 piece = [line]
             else:
                 piece = trial
         if piece:
-            out.append("```\n" + "\n".join(piece) + "\n```")
+            out.append(fence_open + "\n" + "\n".join(piece) + "\n```")
     return out
 
 

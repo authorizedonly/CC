@@ -41,6 +41,7 @@ from src.source_validation import (
 )
 from src.text_report import (
     build_analysis_markdown,
+    build_schedule_ansi,
     build_schedule_markdown,
     week_display,
 )
@@ -110,6 +111,8 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     normalized_path = cfg.path_for("data") / "normalized" / f"normalized_events_{week.label}.json"
 
     schedule_md = build_schedule_markdown(week, assets["macro_events"], assets["unlock_events"])
+    # Coloured variant for Discord only; the .md file stays escape-free.
+    schedule_ansi = build_schedule_ansi(week, assets["macro_events"], assets["unlock_events"])
     analysis_md = build_analysis_markdown(week, assets["macro_analyses"],
                                           assets["unlock_analyses"], assets["findings"])
     outlook_md = assets["outlook"].to_markdown(week_display(week))
@@ -134,8 +137,9 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
 
     if dry_run:
         _log("dry-run: skipping file writes (rendering kept in memory is not supported by Pillow save)")
-        return {"png": None, "schedule": schedule_md, "analysis": analysis_md,
-                "outlook": outlook_md, "manifest": manifest, "paths": {}}
+        return {"png": None, "schedule": schedule_md, "schedule_ansi": schedule_ansi,
+                "analysis": analysis_md, "outlook": outlook_md, "manifest": manifest,
+                "paths": {}}
 
     render_week(week, assets["macro_events"], assets["unlock_events"], png_path,
                 cfg=cfg, generated_note=generated_note, outlook=assets["outlook"])
@@ -147,7 +151,8 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     write_json(normalized_path, normalized)
 
     return {
-        "png": png_path, "schedule": schedule_md, "analysis": analysis_md,
+        "png": png_path, "schedule": schedule_md, "schedule_ansi": schedule_ansi,
+        "analysis": analysis_md,
         "outlook": outlook_md, "manifest": manifest,
         "paths": {
             "png": png_path, "schedule": schedule_path, "analysis": analysis_path,
@@ -301,7 +306,8 @@ def main(argv: list[str] | None = None) -> int:
         enabled = bool(cfg.get("discord.auto_post", False))
         res = publisher.publish(outputs["paths"].get("png"),
                                 outputs["schedule"], outputs["analysis"], outputs["outlook"],
-                                enabled=enabled)
+                                enabled=enabled,
+                                schedule_ansi=outputs.get("schedule_ansi"))
         if not enabled:
             publish_result = {"status": "skipped",
                               "detail": "discord.auto_post is false in config/config.json"}

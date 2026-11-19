@@ -49,8 +49,30 @@ posts, even with `--publish`.
 |---|---|
 | 1 | Calendar PNG (attachment) |
 | 2 | `WEEKLY SCHEDULE (WIB)` header |
-| 3–6 | The schedule card, split on **day boundaries**, each message fenced so the columns stay monospace |
+| 3–11 | The schedule card, split on **day boundaries**, each message its own ```ansi block so colour and columns survive |
 | 7+ | Fundamental analysis, then the weekly outlook, split at paragraph boundaries |
+
+## Colour
+
+The schedule is posted inside a ```ansi block, which is the only way Discord renders
+colour. The palette is deliberately small and semantic:
+
+| Colour | Meaning |
+|---|---|
+| cyan | `UNLOCK` — supply events |
+| magenta | `FED` — policy |
+| red | `INFL` — inflation |
+| yellow | `JOBS` — employment |
+| green | `GROWTH` — activity |
+| blue | `HOUSING` |
+| cyan (dim) | `SURVEY` |
+
+Token-unlock tiers use **one** hue only — bold red for `Extreme`, red for `High`,
+default for everything else. A second full red/yellow/green ramp would have
+collided with the category palette and made one hue mean two things.
+
+Disable it with `"use_ansi": false` in `config/config.json`; the plain card is
+posted instead. The `.md` files written to `outputs/` never contain escape bytes.
 
 ## Why the splitting looks fussy
 

@@ -78,35 +78,28 @@ Ecosystem side of the same-minute pair; combined dilution across both tranches i
 
 ## Macroeconomic Events
 
-### Euro Area S&P Global Composite PMI (Flash) — consensus 51.5
-`MON, 23 NOV 15:00 WIB` · Euro Area · **ROUTINE** · MODERATE CONFIDENCE  
-`prev 51.7` → `est 51.5`  index · SINGLE-SOURCE  
+_FED 1 · INFL 2 · JOBS 1 · GROWTH 4 · HOUSING 1 · SURVEY 1_
 
-The comparison that matters is the print against the 51.5 consensus, not against the 51.7 prior reading. Composite PMIs price euro-area growth expectations, a second-order input for BTC relative to US rates.
+### FED · 1 release(s)
 
-> 50 is the expansion line; both prints sit above it
+#### Federal Reserve Beige Book — consensus not published; no prior reading
+`THU, 26 NOV 02:00 WIB` · United States · **HIGH VARIANCE** · LOW CONFIDENCE  
+`prev N/A` → `est not published` · CROSS-CHECKED  
 
-### Euro Area HCOB Manufacturing PMI (Flash) — consensus not published (prior 52.7)
-`MON, 23 NOV 15:00 WIB` · Euro Area · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
-`prev 52.7` → `est not published`  index · SINGLE-SOURCE  
+Fed Beige Book has neither a prior reading nor a consensus, so it cannot be measured against expectations at all. The Beige Book is qualitative; the information is in the tone words across districts, not in a number.
 
-EA Mfg. PMI goes to print with no published consensus; the 52.7 prior reading is the only bar to measure it against. Manufacturing PMIs lead the goods cycle; they move growth expectations without touching the policy path directly.
+> Qualitative survey; no consensus number exists
 
-> Leads the goods cycle; no consensus published
+**Scenario framework**
+1. Hawkish content: the input is real yields and the USD.
+2. Neutral content: other releases in the week become the driver.
+3. Dovish content: the input is the expected liquidity path.
 
-### US Conference Board Consumer Confidence — consensus not published (prior 91.7)
-`TUE, 24 NOV 22:00 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
-`prev 91.7` → `est not published`  index · SINGLE-SOURCE  
+### INFL · 2 release(s)
 
-Nothing to beat here: CB Confidence has no consensus, so the 91.7 prior reading does the work of one. Survey confidence is an expectations input, not a realised activity measure, so its own sub-indices matter more than the headline.
-
-> Expectations sub-index is the forward-looking half
-
-> **Note:** Econvitals flags the Nov date with an asterisk: it follows the usual schedule (last Tuesday of the month) but was not yet confirmed by the publisher at compile time.
-
-### US PCE Price Index (Core, YoY) — consensus not published (prior 3.1%)
+#### US PCE Price Index (Core, YoY) — consensus not published (prior 3.1%)
 `WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
-`prev 3.1%` → `est not published`  % · SINGLE-SOURCE  
+`prev 3.1%` → `est not published` % · SINGLE-SOURCE  
 
 The 3.1% prior reading is the sole reference for US Core PCE — no consensus was published for this print. Core PCE is the Fed's stated target measure; it strips food and energy, so it moves the policy path more than the headline does.
 
@@ -119,9 +112,47 @@ The 3.1% prior reading is the sole reference for US Core PCE — no consensus wa
 
 > **Note:** No consensus core-PCE figure was published at the cited provider. Other calendars listed a headline 0.5% m/m previous figure only.
 
-### US GDP (Second Estimate, Q3 2026) — consensus 3.4%
+#### US PCE Price Index (Headline, YoY) — consensus not published (prior 3.6%)
+`WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
+`prev 3.6%` → `est not published` % · SINGLE-SOURCE  
+
+No bar was published for US PCE; treat 3.6% as the reference point and the print as a surprise. Headline PCE is the broader print; the Fed targets the core cut, so this release matters mainly through the gap to core.
+
+> Broader inflation print; matters through its gap to core
+
+### JOBS · 1 release(s)
+
+#### US Initial Jobless Claims — consensus not published (prior 200K)
+`WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
+`prev 200K` → `est not published` K · SINGLE-SOURCE  
+
+Jobless Claims arrives unmeasured against expectations; 200K is the last published reading. Jobless claims are the highest-frequency labour read, so a single week is noise unless it breaks the four-week average.
+
+> Highest-frequency labour read; one week is noise
+
+> **Note:** Normally a Thursday release; moved to Wednesday 25 Nov for Thanksgiving.
+
+### GROWTH · 4 release(s)
+
+#### Euro Area S&P Global Composite PMI (Flash) — consensus 51.5
+`MON, 23 NOV 15:00 WIB` · Euro Area · **ROUTINE** · MODERATE CONFIDENCE  
+`prev 51.7` → `est 51.5` index · SINGLE-SOURCE  
+
+The comparison that matters is the print against the 51.5 consensus, not against the 51.7 prior reading. Composite PMIs price euro-area growth expectations, a second-order input for BTC relative to US rates.
+
+> 50 is the expansion line; both prints sit above it
+
+#### Euro Area HCOB Manufacturing PMI (Flash) — consensus not published (prior 52.7)
+`MON, 23 NOV 15:00 WIB` · Euro Area · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
+`prev 52.7` → `est not published` index · SINGLE-SOURCE  
+
+EA Mfg. PMI goes to print with no published consensus; the 52.7 prior reading is the only bar to measure it against. Manufacturing PMIs lead the goods cycle; they move growth expectations without touching the policy path directly.
+
+> Leads the goods cycle; no consensus published
+
+#### US GDP (Second Estimate, Q3 2026) — consensus 3.4%
 `WED, 25 NOV 20:30 WIB` · United States · **ROUTINE** · HIGH CONFIDENCE  
-`prev 3.4%` → `est 3.4%`  % · CROSS-CHECKED  
+`prev 3.4%` → `est 3.4%` % · CROSS-CHECKED  
 
 Consensus repeats the 3.4% prior reading, so only a departure from that level is new information. GDP releases move the growth estimate itself; only the composition revision changes what the market expects from the Fed.
 
@@ -132,52 +163,35 @@ Consensus repeats the 3.4% prior reading, so only a departure from that level is
 2. In line: sub-components and prior revisions carry more than the headline.
 3. Below consensus: read as slowing growth, the input is the expected policy path rather than the activity level itself.
 
-### US Initial Jobless Claims — consensus not published (prior 200K)
+#### US Durable Goods Orders (MoM) — consensus not published (prior 1.9%)
 `WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
-`prev 200K` → `est not published`  K · SINGLE-SOURCE  
-
-Jobless Claims arrives unmeasured against expectations; 200K is the last published reading. Jobless claims are the highest-frequency labour read, so a single week is noise unless it breaks the four-week average.
-
-> Highest-frequency labour read; one week is noise
-
-> **Note:** Normally a Thursday release; moved to Wednesday 25 Nov for Thanksgiving.
-
-### US PCE Price Index (Headline, YoY) — consensus not published (prior 3.6%)
-`WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
-`prev 3.6%` → `est not published`  % · SINGLE-SOURCE  
-
-No bar was published for US PCE; treat 3.6% as the reference point and the print as a surprise. Headline PCE is the broader print; the Fed targets the core cut, so this release matters mainly through the gap to core.
-
-> Broader inflation print; matters through its gap to core
-
-### US Durable Goods Orders (MoM) — consensus not published (prior 1.9%)
-`WED, 25 NOV 20:30 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
-`prev 1.9%` → `est not published`  % · SINGLE-SOURCE  
+`prev 1.9%` → `est not published` % · SINGLE-SOURCE  
 
 Durable Goods goes to print with no published consensus; the 1.9% prior reading is the only bar to measure it against. Durable goods is a capex proxy; the headline is aircraft-distorted, so the core series carries the information.
 
 > Aircraft-distorted headline; core capex is the real read
 
-### US New Home Sales — consensus not published (prior 676K)
+### HOUSING · 1 release(s)
+
+#### US New Home Sales — consensus not published (prior 676K)
 `WED, 25 NOV 22:00 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
-`prev 676K` → `est not published`  K · SINGLE-SOURCE  
+`prev 676K` → `est not published` K · SINGLE-SOURCE  
 
 Nothing to beat here: New Home Sales has no consensus, so the 676K prior reading does the work of one. New home sales is the rate-sensitivity read; a small sample means the series is revised heavily.
 
 > Rate-sensitivity read; small sample, heavily revised
 
-### Federal Reserve Beige Book — consensus not published; no prior reading
-`THU, 26 NOV 02:00 WIB` · United States · **HIGH VARIANCE** · LOW CONFIDENCE  
-`prev N/A` → `est not published` · CROSS-CHECKED  
+### SURVEY · 1 release(s)
 
-Fed Beige Book has neither a prior reading nor a consensus, so it cannot be measured against expectations at all. The Beige Book is qualitative; the information is in the tone words across districts, not in a number.
+#### US Conference Board Consumer Confidence — consensus not published (prior 91.7)
+`TUE, 24 NOV 22:00 WIB` · United States · **CONDITIONAL — no consensus** · MODERATE CONFIDENCE  
+`prev 91.7` → `est not published` index · SINGLE-SOURCE  
 
-> Qualitative survey; no consensus number exists
+Nothing to beat here: CB Confidence has no consensus, so the 91.7 prior reading does the work of one. Survey confidence is an expectations input, not a realised activity measure, so its own sub-indices matter more than the headline.
 
-**Scenario framework**
-1. Hawkish content: the input is real yields and the USD.
-2. Neutral content: other releases in the week become the driver.
-3. Dovish content: the input is the expected liquidity path.
+> Expectations sub-index is the forward-looking half
+
+> **Note:** Econvitals flags the Nov date with an asterisk: it follows the usual schedule (last Tuesday of the month) but was not yet confirmed by the publisher at compile time.
 
 ## Data Quality Notes
 

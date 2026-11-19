@@ -182,7 +182,8 @@ class DiscordPublisher:
                 schedule_md: str,
                 analysis_md: str,
                 outlook_md: str,
-                enabled: bool) -> PublishResult:
+                enabled: bool,
+                schedule_ansi: Optional[str] = None) -> PublishResult:
         if not enabled:
             return PublishResult(attempted=False, ok=True,
                                  skipped_reason="Publishing disabled (--publish not passed or auto_post=false)")
@@ -208,7 +209,12 @@ class DiscordPublisher:
                 self._send_text("**MAINFRAME | WEEKLY SCHEDULE (WIB)**")
                 result.messages_sent += 1
                 time.sleep(self.delay)
-                for chunk in split_schedule_for_discord(schedule_md, self.max_chars):
+                # Prefer the ANSI-coloured render; Discord only shows colour inside
+                # an ```ansi block. Falls back to the plain card if unavailable.
+                use_ansi = bool(schedule_ansi) and self.cfg.get("discord.use_ansi", True)
+                card = schedule_ansi if use_ansi else schedule_md
+                for chunk in split_schedule_for_discord(
+                        card, self.max_chars, fence_lang="ansi" if use_ansi else ""):
                     self._send_text(chunk)
                     result.messages_sent += 1
                     time.sleep(self.delay)

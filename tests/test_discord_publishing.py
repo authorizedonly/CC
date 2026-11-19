@@ -225,6 +225,35 @@ def test_chunks_never_exceed_the_limit():
             assert len(chunk) <= limit, f"{len(chunk)} > {limit}"
 
 
+def test_ansi_schedule_chunks_stay_balanced():
+    """A coloured card must stay inside ```ansi, or Discord prints raw escapes."""
+    from datetime import date
+
+    from src.ansi import visible_len
+    from src.config import Config
+    from src.economic_calendar import collect_macro_events
+    from src.providers import resolve_dataset
+    from src.text_report import (
+        build_schedule_ansi, discord_payload_size, split_schedule_for_discord,
+    )
+    from src.timezone_handler import week_from_monday
+    from src.token_unlocks import collect_unlocks
+
+    week = week_from_monday(date(2026, 11, 23))
+    cfg = Config.load()
+    macro = collect_macro_events(resolve_dataset(cfg, "macro", week.label, allow_live=False), week)
+    unlocks = collect_unlocks(resolve_dataset(cfg, "unlocks", week.label, allow_live=False), week)
+    card = build_schedule_ansi(week, macro, unlocks)
+
+    assert "\x1b[" in card
+    for msg in split_schedule_for_discord(card, 1900, fence_lang="ansi"):
+        assert msg.startswith("```ansi")
+        assert msg.count("```") == 2, "nested or unbalanced fence"
+        assert discord_payload_size(msg) <= 1900
+        # escapes must not eat alignment columns
+        assert max(visible_len(l) for l in msg.splitlines()) <= 64
+
+
 def test_schedule_splits_on_day_boundaries_only():
     """Splitting a monospace table mid-day shears its columns."""
     from src.text_report import split_schedule_for_discord

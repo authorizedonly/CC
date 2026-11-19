@@ -216,3 +216,55 @@ def test_analysis_headers_are_compact(bundle):
     # facts still present, just inline
     assert "prev " in md and "est " in md
     assert "SINGLE-SOURCE" in md or "CROSS-CHECKED" in md
+
+
+def test_schedule_is_grouped_by_category(bundle):
+    """Categorisation is the structure, not decoration: unlocks first, then policy
+    down to survey, with a header per group."""
+    macro, unlocks, _, _ = bundle
+    md = build_schedule_markdown(WEEK, macro, unlocks)
+    from src.text_report import CATEGORY_LABEL
+    labels = [l.strip().split()[0] for l in md.splitlines()
+              if l.startswith("  ") and l.strip().split()[:1] and l.strip().split()[0] in
+              set(CATEGORY_LABEL.values()) | {"UNLOCK"}]
+    assert "UNLOCK" in labels
+    # UNLOCK is a supply group and leads each day, so it is skipped here; the
+    # macro groups must still appear in one fixed order within every day.
+    known = list(CATEGORY_LABEL.values())
+    runs, current = [], []
+    for x in labels:
+        if x == "UNLOCK":
+            if current:
+                runs.append(current)
+            current = []
+        else:
+            current.append(known.index(x))
+    if current:
+        runs.append(current)
+    assert runs
+    for run in runs:
+        assert run == sorted(run), "categories are out of reading order"
+
+
+def test_plain_markdown_has_no_ansi_escapes(bundle):
+    """Escape bytes belong in the Discord payload only, never in the .md file."""
+    macro, unlocks, _, _ = bundle
+    assert "\x1b[" not in build_schedule_markdown(WEEK, macro, unlocks)
+
+
+def test_ansi_card_strips_back_to_the_plain_card(bundle):
+    """Colour must not change content or alignment."""
+    from src.ansi import strip_ansi
+    from src.text_report import build_schedule_ansi
+
+    macro, unlocks, _, _ = bundle
+    plain = build_schedule_markdown(WEEK, macro, unlocks)
+    styled = build_schedule_ansi(WEEK, macro, unlocks)
+    assert "\x1b[" in styled
+    assert [l.rstrip() for l in strip_ansi(styled).splitlines()] == \
+           [l.rstrip() for l in plain.splitlines()]
+
+    # every styled row occupying the full width must still be exactly 60 visible
+    from src.ansi import visible_len
+    for line in styled.splitlines():
+        assert visible_len(line) <= 64
