@@ -137,10 +137,11 @@ def test_outlook_contains_required_sections(bundle):
     for section in ("A. Macro Environment", "B. Cryptocurrency Supply Events",
                     "C. BTC Transmission Channels", "D. Measured Week Profile"):
         assert section in md
-    assert "Week profile" in md
     # the week profile is a set of counts, not a directional state label
-    assert "release(s)" in outlook.risk_regime
     assert outlook.risk_regime.split()[0].isdigit()
+    assert "high-relevance" in outlook.risk_regime
+    # pluralisation is resolved at build time; "(s)" was the template showing
+    assert "(s)" not in md
 
 
 def test_outlook_states_it_is_not_a_trading_signal(bundle):

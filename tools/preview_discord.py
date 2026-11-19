@@ -47,6 +47,17 @@ ANSI = {
     (1, 33): (255, 232, 130), (1, 34): (140, 175, 255), (1, 35): (230, 155, 250),
     (1, 36): (125, 235, 240), (1, 37): (255, 255, 255),
 }
+#: The same 16 slots as Discord renders them on a LIGHT background. Values that
+#: are unreadable there are exactly the reason the palette is restricted.
+ANSI_LIGHT = {
+    (0, 30): (78, 80, 88), (0, 31): (198, 60, 52), (0, 32): (45, 148, 72),
+    (0, 33): (176, 132, 10), (0, 34): (50, 100, 200), (0, 35): (160, 60, 190),
+    (0, 36): (20, 140, 150), (0, 37): (84, 88, 94),
+    (1, 30): (110, 113, 120), (1, 31): (210, 70, 60), (1, 32): (60, 165, 90),
+    (1, 33): (190, 145, 20), (1, 34): (70, 120, 220), (1, 35): (180, 80, 205),
+    (1, 36): (30, 155, 165), (1, 37): (60, 64, 70),
+}
+
 DEFAULT_COLOR = (198, 204, 210)
 
 FONT_DIR = "/usr/share/fonts/truetype/dejavu"
@@ -145,10 +156,12 @@ def split_emoji(text: str) -> list[tuple[str, bool]]:
     return [(r, f) for r, f in runs if r]
 
 
-def parse_ansi(line: str) -> list[tuple[str, tuple[int, int, int], bool]]:
+def parse_ansi(line: str, light: bool = False) -> list[tuple[str, tuple[int, int, int], bool]]:
     """Split a line into (text, colour, bold) runs. Unrecognised codes are ignored."""
+    table = ANSI_LIGHT if light else ANSI
+    default = TEXT if light else DEFAULT_COLOR
     runs: list[tuple[str, tuple[int, int, int], bool]] = []
-    color, bold = DEFAULT_COLOR, False
+    color, bold = default, False
     pos = 0
     for m in ESC_RE.finditer(line):
         if m.start() > pos:
@@ -157,13 +170,16 @@ def parse_ansi(line: str) -> list[tuple[str, tuple[int, int, int], bool]]:
         for code in codes:
             n = int(code)
             if n == 0:
-                color, bold = DEFAULT_COLOR, False
+                color, bold = default, False
             elif n == 1:
                 bold = True
+            elif n == 2:
+                # faint: no colour is set, so the theme's own text colour is used
+                pass
             elif n == 4:
                 pass  # underline: not used by the card
             elif 30 <= n <= 37:
-                color = ANSI.get((1 if bold else 0, n), DEFAULT_COLOR)
+                color = table.get((1 if bold else 0, n), default)
         pos = m.end()
     if pos < len(line):
         runs.append((line[pos:], color, bold))
@@ -205,7 +221,7 @@ def heading_of(line: str) -> tuple[int, str] | None:
 Line = tuple[list[tuple[str, tuple[int, int, int], bool]], int]
 
 
-def to_lines(messages: list[str]) -> list[Line]:
+def to_lines(messages: list[str], light: bool = False) -> list[Line]:
     """Flatten Discord messages into drawable lines, resolving each format.
 
     Fenced messages are ANSI (the schedule card); everything else is markdown
@@ -224,7 +240,7 @@ def to_lines(messages: list[str]) -> list[Line]:
                 out.append(([], 0))
                 continue
             if fenced:
-                out.append((parse_ansi(row), 0))
+                out.append((parse_ansi(row, light=light), 0))
                 continue
 
             head = HEADING.match(row.strip())
@@ -257,9 +273,10 @@ def to_lines(messages: list[str]) -> list[Line]:
     return out
 
 
-def render(messages: list[str], title: str, out: Path, label: str) -> list[Path]:
+def render(messages: list[str], title: str, out: Path, label: str,
+           light: bool = False) -> list[Path]:
     """Draw each message group as one image in Discord's dark theme."""
-    lines = to_lines(messages)
+    lines = to_lines(messages, light=light)
 
     pages: list[list[Line]] = []
     page: list[Line] = []
@@ -388,3 +405,27 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def render_light(messages: list[str], title: str, out: Path, label: str):
+    """Same payloads on Discord's LIGHT theme, to prove the colour choice holds.
+
+    This is not a second design: it is the same message drawn on the other
+    background. If a colour is invisible here, it is invisible for every reader
+    who uses a light theme, and no test would have caught it.
+    """
+    global BG, CARD, BORDER, TEXT, MUTED, FENCE_BG, BORDER_LIGHT, DEFAULT_COLOR
+    saved = (BG, CARD, BORDER, TEXT, MUTED, FENCE_BG, BORDER_LIGHT, DEFAULT_COLOR)
+    BG = (255, 255, 255)
+    CARD = (247, 248, 250)
+    BORDER = (222, 225, 229)
+    TEXT = (49, 51, 56)
+    MUTED = (94, 100, 108)
+    FENCE_BG = (247, 248, 250)
+    BORDER_LIGHT = (200, 205, 210)
+    DEFAULT_COLOR = (49, 51, 56)
+    try:
+        return render(messages, title + " · light", out, label, light=True)
+    finally:
+        (BG, CARD, BORDER, TEXT, MUTED, FENCE_BG, BORDER_LIGHT,
+         DEFAULT_COLOR) = saved
