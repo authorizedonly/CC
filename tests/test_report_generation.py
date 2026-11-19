@@ -45,7 +45,7 @@ def test_schedule_covers_every_day_with_events(bundle):
         assert abbr in md
     assert "WIB (UTC+7)" in md
     assert "W48" in md
-    assert "No directional calls" in md
+    assert "macro releases" in md
 
 
 def test_schedule_omits_empty_days(bundle):
@@ -54,13 +54,20 @@ def test_schedule_omits_empty_days(bundle):
     assert "SAT" not in md  # Saturday has no events this week
 
 
-def test_schedule_uses_card_layout(bundle):
+def test_schedule_uses_scannable_columns(bundle):
+    """Time anchors the left margin, the key number sits on the right margin."""
     macro, unlocks, _, _ = bundle
     md = build_schedule_markdown(WEEK, macro, unlocks)
-    assert "Float   :" in md and "Impact  :" in md
-    assert "Read    :" in md
-    # aligned colon column, not pipe separators
+    # no repeated field labels — those were the monotony the user rejected
+    for label in ("Float   :", "Impact  :", "Read    :", "To      :"):
+        assert label not in md
     assert "│" not in md
+    # summary line and rule give the page structure
+    assert "token unlocks" in md and "─" in md
+    # right-margin alignment: headline rows end at the same column
+    rows = [l for l in md.splitlines() if "UNLOCK" in l or "  est " in l or l.endswith("estimate")]
+    assert rows
+    assert len({len(r) for r in rows}) == 1, "right-margin values are not aligned"
 
 
 def test_schedule_lines_fit_mobile_width(bundle):
@@ -74,7 +81,8 @@ def test_schedule_lines_contain_prev_and_est(bundle):
     md = build_schedule_markdown(WEEK, macro, unlocks)
     for ev in macro:
         assert ev.short_name in md
-        assert "Prev" in md and "Est" in md
+        assert "est " in md or "no estimate" in md
+        assert "prev " in md
 
 
 def test_schedule_is_chronological_within_day(bundle):

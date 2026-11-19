@@ -132,7 +132,9 @@ def test_macro_analysis_uses_impact_not_bias_label(bundle):
     _, _, macro_an, _ = bundle
     md = build_analysis_markdown(WEEK, macro_an, [], [])
     assert "**Bias:**" not in md
-    assert "**Impact:**" in md
+    # impact is rendered as a bold inline token in the fact line, not as a label
+    assert "**ROUTINE**" in md or "**CONDITIONAL" in md or "**HIGH VARIANCE**" in md
+    assert "**Impact:**" not in md
 
 
 def test_macro_headline_says_not_published_not_na(bundle):
@@ -189,3 +191,28 @@ def test_macro_body_names_a_channel_and_does_not_restate_the_impact(bundle):
         assert a.body.count(".") >= 2, f"{a.event.short_name} body too thin: {a.body}"
         # the impact reason is rendered separately; it must not be echoed in the body
         assert "consensus absent" not in a.body.lower()
+
+
+def test_no_two_events_open_with_the_same_words(bundle):
+    """Monotony is a readability defect: 8 of 10 releases shared one opener."""
+    macro, unlocks, macro_an, unlock_an = bundle
+    md = build_analysis_markdown(WEEK, macro_an, unlock_an, [])
+    openings = []
+    for block in md.split("\n\n"):
+        block = block.strip()
+        if not block or block[0] in "#>*-123456789`":
+            continue
+        openings.append(" ".join(block.split()[:4]))
+    doubled = [o for o, n in collections.Counter(openings).items() if n > 1]
+    assert not doubled, f"events share an opening: {doubled}"
+
+
+def test_analysis_headers_are_compact(bundle):
+    """Four labelled field lines per event became two scannable ones."""
+    macro, unlocks, macro_an, unlock_an = bundle
+    md = build_analysis_markdown(WEEK, macro_an, unlock_an, [])
+    for label in ("**When:**", "**Values:**", "**Size:**", "**Source quality:**"):
+        assert label not in md
+    # facts still present, just inline
+    assert "prev " in md and "est " in md
+    assert "SINGLE-SOURCE" in md or "CROSS-CHECKED" in md

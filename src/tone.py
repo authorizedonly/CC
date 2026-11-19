@@ -221,6 +221,27 @@ MECHANISM: dict[str, str] = {
 }
 
 
+#: The one-line "so what" for each release, shown inline in the analysis header.
+#: Distinct from READ_NOTES (mechanics) and NAME_MECHANISM (transmission channel).
+MEANING: dict[str, str] = {
+    "US Core PCE": "Fed's target inflation measure; core services is the sticky part",
+    "US PCE": "Broader inflation print; matters through its gap to core",
+    "US GDP Q3": "Second estimate; the composition revision carries the news",
+    "Jobless Claims": "Highest-frequency labour read; one week is noise",
+    "Fed Beige Book": "Qualitative survey; no consensus number exists",
+    "EA Composite PMI": "50 is the expansion line; both prints sit above it",
+    "EA Mfg. PMI": "Leads the goods cycle; no consensus published",
+    "CB Confidence": "Expectations sub-index is the forward-looking half",
+    "Durable Goods": "Aircraft-distorted headline; core capex is the real read",
+    "New Home Sales": "Rate-sensitivity read; small sample, heavily revised",
+}
+
+
+def meaning(short_name: str) -> str:
+    """Short inline gloss for the analysis header, or empty if unknown."""
+    return MEANING.get(short_name, "")
+
+
 def read_note(short_name: str, event_name: str = "") -> str:
     """A short factual gloss, or a neutral fallback (never an invented one)."""
     for key, note in READ_NOTES.items():
@@ -264,8 +285,24 @@ def mechanism(klass: str, label: str = "") -> str:
     return MECHANISM.get(klass, "The transmission channel is indirect.")
 
 
+#: Phrasings for a release with no published consensus. Chosen by a rotating
+#: counter (not a hash) so that a week with many such releases does not repeat one.
+NO_CONSENSUS_OPENERS = (
+    "{label} goes to print with no published consensus; the {prev} prior reading is "
+    "the only bar to measure it against.",
+    "Nothing to beat here: {label} has no consensus, so the {prev} prior reading does "
+    "the work of one.",
+    "The {prev} prior reading is the sole reference for {label} — no consensus was "
+    "published for this print.",
+    "{label} arrives unmeasured against expectations; {prev} is the last published "
+    "reading.",
+    "No bar was published for {label}; treat {prev} as the reference point and the "
+    "print as a surprise.",
+)
+
+
 def macro_narrative(klass: str, previous: Optional[str], forecast: Optional[str],
-                    has_consensus: bool, name: str = "") -> str:
+                    has_consensus: bool, name: str = "", variant: int = 0) -> str:
     """Describe what is being compared, without saying which way is good.
 
     `name` is threaded in so the no-consensus sentence names its own release
@@ -280,10 +317,13 @@ def macro_narrative(klass: str, previous: Optional[str], forecast: Optional[str]
         parts.append(f"The comparison that matters is the print against the "
                      f"{forecast} consensus, not against the {previous} prior reading.")
     elif previous:
-        parts.append(f"No consensus for {label} was published, so the {previous} prior "
-                     f"reading is the only reference point; the print is a surprise event.")
+        # Several releases in one week often share the no-consensus state. Opening
+        # all of them with one sentence made the document read as generated filler,
+        # so the phrasing is chosen per event rather than repeated verbatim.
+        opener = NO_CONSENSUS_OPENERS[variant % len(NO_CONSENSUS_OPENERS)]
+        parts.append(opener.format(label=label, prev=previous))
     else:
-        parts.append(f"Neither a prior reading nor a consensus for {label} is available, "
-                     f"so nothing here can be compared to expectations.")
+        parts.append(f"{label} has neither a prior reading nor a consensus, so it "
+                     f"cannot be measured against expectations at all.")
     parts.append(mechanism(klass, label))
     return " ".join(parts)

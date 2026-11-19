@@ -60,24 +60,57 @@ def week_display(week: Week) -> str:
 # Output 2 — chronological text schedule
 # ---------------------------------------------------------------------------
 
+def _wrap_block(text: str, indent: int, width: int = 60) -> list[str]:
+    """Wrap `text` to `width`, hanging every line under one indent column."""
+    words, out, cur = text.split(), [], ""
+    avail = width - indent
+    for word in words:
+        trial = f"{cur} {word}".strip()
+        if len(trial) <= avail:
+            cur = trial
+        else:
+            if cur:
+                out.append(cur)
+            cur = word
+    if cur:
+        out.append(cur)
+    return [(" " * indent) + line for line in out]
+
+
+def _spread(left: str, right: str, width: int = 60) -> str:
+    """Left text with `right` pushed to the margin; falls back to two lines."""
+    gap = width - len(left) - len(right)
+    return left + " " * gap + right if gap >= 2 else left
+
+
+def _compact_reason(reason: str) -> str:
+    """Drop the restated float percentage from the impact reason.
+
+    The schedule prints `% of float` on the event's own headline, so repeating it
+    inside the reason wastes the one line the reader actually skims.
+    """
+    parts = [p.strip() for p in (reason or "").split(";") if p.strip()]
+    if len(parts) > 1:
+        parts = [p for p in parts if "%" not in p]
+    return "; ".join(parts)
+
+
 def build_schedule_markdown(week: Week,
                             macro_events: Sequence[MacroEvent],
                             unlock_events: Sequence[UnlockEvent]) -> str:
-    """Monospace card schedule.
+    """Monospace card schedule, built for scanning rather than for completeness.
 
-    Shaped after the community's existing report cards: a left-aligned label
-    column with aligned colons, and a short factual `Read` line per event so the
-    output carries judgement instead of a bare data dump. Widths stay under
-    ~62 characters so nothing wraps on Discord mobile.
+    Hierarchy per event: the time anchors the left margin, the subject sits next
+    to it, and the single number that matters is pushed to the right margin, so
+    the eye can run straight down one column. Detail hangs two levels in.
+
+    Old field labels (`Float:`, `Size:`, `Impact:`, `To:` repeated on every
+    event) were removed: 7 unlocks meant 28 identical labels and no landmarks.
     """
     from .tone import read_note, unlock_impact
 
-    RULE = "─" * 58
-    lines = [
-        "MAINFRAME · CRYPTO CALENDAR",
-        f"{week.month_label} · W{week.iso_week} · {week.monday:%d}–{week.sunday:%d} {week.sunday:%b} · WIB (UTC+7)",
-        "Scheduled data only. No directional calls.",
-    ]
+    WIDTH = 60
+    RULE = "─" * WIDTH
 
     by_day_macro: dict[str, list[MacroEvent]] = {}
     for ev in macro_events:
@@ -85,6 +118,14 @@ def build_schedule_markdown(week: Week,
     by_day_unlock: dict[str, list[UnlockEvent]] = {}
     for un in unlock_events:
         by_day_unlock.setdefault(un.unlock_date_wib, []).append(un)
+
+    lines = [
+        "MAINFRAME · CRYPTO CALENDAR",
+        f"{week.month_label} · W{week.iso_week} · {week.monday:%d}–{week.sunday:%d} "
+        f"{week.sunday:%b} · WIB (UTC+7)",
+        f"{len(unlock_events)} token unlocks · {len(macro_events)} macro releases",
+        RULE,
+    ]
 
     for day in week.days():
         iso = day.isoformat()
@@ -94,37 +135,42 @@ def build_schedule_markdown(week: Week,
         if not (day_unlocks or day_macros):
             continue
 
+        count = len(day_unlocks) + len(day_macros)
         lines.append("")
-        lines.append(day_heading(iso))
+        lines.append(_spread(f"{day:%a %d %b}".upper(), str(count), WIDTH))
         lines.append(RULE)
 
         for un in day_unlocks:
             tier, reason = unlock_impact(un.pct_circulating, un.usd_value,
-                                        un.daily_volume_usd, un.recipient, un.unlock_type)
-            stamp = "time TBA" if un.time_wib == "TBA" else f"{un.time_wib} WIB"
+                                         un.daily_volume_usd, un.recipient, un.unlock_type)
+            stamp = "TBA " if un.time_wib == "TBA" else un.time_wib
             amount = (f"{un.unlock_amount / 1e9:.2f}B" if un.unlock_amount and un.unlock_amount >= 1e9
                       else f"{un.unlock_amount / 1e6:.1f}M" if un.unlock_amount else "n/a")
-            pct = (f"{un.pct_circulating:.2f}% of float" if un.pct_circulating is not None
-                   else "float n/a")
-            lines.append(f"{un.token_symbol:<6}UNLOCK   {stamp}")
-            lines.extend(wrap_field("Float", pct))
-            lines.extend(wrap_field("Size", f"{amount} tok  ·  {un.usd_display}"))
-            lines.extend(wrap_field("Impact", f"{tier} — {reason}"))
-            lines.extend(wrap_field("To", un.recipient or "not disclosed"))
+            share = (f"{un.pct_circulating:.2f}% float" if un.pct_circulating is not None
+                     else "float n/a")
+            vol = ""
+            if un.usd_value and un.daily_volume_usd:
+                vol = f" · {un.usd_value / un.daily_volume_usd:.1f}x vol"
+            lines.append("")
+            lines.append(_spread(f"  {stamp}  UNLOCK  {un.token_symbol}", share, WIDTH))
+            lines.extend(_wrap_block(
+                f"{amount} tok · {un.usd_display} · {tier}{vol}", 10, WIDTH))
+            if un.recipient:
+                lines.extend(_wrap_block(un.recipient, 10, WIDTH))
 
         for ev in day_macros:
-            stamp = "TBA" if not ev.time_known else ev.time_wib
-            est = ev.forecast if ev.forecast not in (None, "") else "not published"
-            lines.append(f"{stamp:<6}{ev.short_name}")
-            lines.extend(wrap_field("Prev", f"{ev.previous or 'N/A'}   Est: {est}"))
+            stamp = "TBA " if not ev.time_known else ev.time_wib
+            est = f"est {ev.forecast}" if ev.forecast not in (None, "") else "no estimate"
+            lines.append("")
+            lines.append(_spread(f"  {stamp}  {ev.short_name}", est, WIDTH))
+            lines.extend(_wrap_block(f"prev {ev.previous or 'N/A'}", 10, WIDTH))
             note = read_note(ev.short_name, ev.event_name)
             if note:
-                lines.extend(wrap_field("Read", note))
+                lines.extend(_wrap_block(note, 10, WIDTH))
 
     lines.append("")
     lines.append(RULE)
-    lines.append("Est: consensus · 'not published' = none found")
-
+    lines.append("no estimate = nothing published · x vol = value ÷ daily volume")
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -136,12 +182,14 @@ def build_analysis_markdown(week: Week,
                             macro_analyses: Sequence[MacroAnalysis],
                             unlock_analyses: Sequence[UnlockAnalysis],
                             findings: Sequence[dict] | None = None) -> str:
+    from .tone import meaning
+
     lines = [
         "# MAINFRAME | FUNDAMENTAL ANALYSIS",
-        f"**Week:** {week_display(week)}  ",
-        f"**Period:** {week.monday:%d %b} — {week.sunday:%d %b %Y}  ",
-        "**Timezone:** WIB (UTC+7)  ",
-        "**Scope:** Interpretation only — all source data is in the weekly schedule and source manifest.",
+        "",
+        f"{week_display(week)} · {week.monday:%d %b} — {week.sunday:%d %b %Y} · WIB (UTC+7)",
+        "",
+        "Interpretation only. Every number below is in the weekly schedule and the source manifest.",
         "",
         "---",
         "",
@@ -151,20 +199,20 @@ def build_analysis_markdown(week: Week,
         lines.append("## Token Unlocks")
         lines.append("")
         for a in sorted(unlock_analyses, key=lambda x: -(x.unlock.pct_circulating or 0)):
-            lines.append(f"### {a.headline}")
-            lines.append(f"**Impact:** {a.impact} — {a.confidence}  ")
             u = a.unlock
-            lines.append(f"**When:** {day_heading(u.unlock_date_wib)}"
-                         f"{'' if u.time_wib == 'TBA' else ' ' + u.time_wib + ' WIB'}  ")
-            detail = [f"Amount {u.amount_display} {u.token_symbol}"]
+            lines.append(f"### {a.headline}")
+            when = day_heading(u.unlock_date_wib) + (
+                "" if u.time_wib == "TBA" else f" {u.time_wib} WIB")
+            lines.append(f"`{when}` · {u.recipient or 'recipient not disclosed'}"
+                         f" · **{a.impact}** · {a.confidence}  ")
+            detail = [f"{u.amount_display} {u.token_symbol}"]
             if u.usd_value:
-                detail.append(f"≈{u.usd_display}")
+                detail.append(u.usd_display)
             if u.pct_circulating is not None:
-                detail.append(f"{u.pct_circulating:.2f}% of circulating supply")
+                detail.append(f"{u.pct_circulating:.2f}% of float")
             if u.pct_total is not None:
-                detail.append(f"{u.pct_total:.2f}% of total supply")
-            lines.append(f"**Size:** {' · '.join(detail)}  ")
-            lines.append(f"**Source quality:** {u.provenance.data_quality}")
+                detail.append(f"{u.pct_total:.2f}% of total")
+            lines.append(f"`{' · '.join(detail)}` · {u.provenance.data_quality}  ")
             lines.append("")
             lines.append(a.body)
             if a.scope:
@@ -178,18 +226,28 @@ def build_analysis_markdown(week: Week,
     lines.append("## Macroeconomic Events")
     lines.append("")
     for a in macro_analyses:
-        lines.append(f"### {a.headline}")
-        lines.append(f"**Impact:** {a.impact} — {a.confidence}  ")
         ev = a.event
+        lines.append(f"### {a.headline}")
+        # Two fixed fact lines instead of four labelled ones: the reader scans the
+        # header once, then reads prose. Labels on every field were the monotony.
         when = day_heading(ev.date_wib) + ("" if not ev.time_known else f" {ev.time_wib} WIB")
-        lines.append(f"**When:** {when} · {ev.country} · Importance {ev.importance}  ")
+        unit = "" if ev.unit in ("", None) else f" {ev.unit}"
         prev = ev.previous if ev.previous else "N/A"
         est = ev.forecast if ev.forecast else "not published"
-        lines.append(f"**Values:** Prev {prev} · Est: {est}"
-                     f"{'' if ev.unit in ('', None) else ' (' + ev.unit + ')'}  ")
-        lines.append(f"**Source quality:** {ev.provenance.data_quality}")
+        lines.append(f"`{when}` · {ev.country} · **{a.impact}** · {a.confidence}  ")
+        lines.append(f"`prev {prev}` → `est {est}`{(' ' + unit) if unit else ''}"
+                     f" · {ev.provenance.data_quality}  ")
         lines.append("")
-        lines.append(a.body)
+        gloss = meaning(ev.short_name)
+        channel = a.body
+        if gloss and channel.endswith(gloss.rstrip(".") + "."):
+            # The gloss was about to repeat the last sentence; drop it and use the
+            # shorter form in the header instead.
+            channel = channel[: -len(gloss.rstrip(".") + ".")].strip()
+        lines.append(channel)
+        if gloss:
+            lines.append("")
+            lines.append(f"> {gloss}")
         if a.scenarios:
             lines.append("")
             lines.append("**Scenario framework**")

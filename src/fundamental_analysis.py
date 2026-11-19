@@ -309,8 +309,16 @@ class MacroAnalysis:
         }
 
 
-def analyze_macro_event(event: MacroEvent, include_scenarios: bool = True) -> MacroAnalysis:
-    from .tone import macro_narrative, read_note
+_KNOWN = frozenset({
+    "US Core PCE", "US PCE", "US GDP Q3", "Jobless Claims", "Fed Beige Book",
+    "EA Composite PMI", "EA Mfg. PMI", "CB Confidence", "Durable Goods",
+    "New Home Sales",
+})
+
+
+def analyze_macro_event(event: MacroEvent, include_scenarios: bool = True,
+                        variant: int = 0) -> MacroAnalysis:
+    from .tone import macro_narrative
 
     klass = classify_event(event)
     impact, justification = _impact(event, klass)
@@ -327,11 +335,18 @@ def analyze_macro_event(event: MacroEvent, include_scenarios: bool = True) -> Ma
     # NOT repeated here: the gloss already appears in the schedule card's Read line
     # and the justification is printed verbatim as the Impact label's reason, so
     # including them produced three near-identical statements per event.
+    # Two sentences: what is being compared, and the transmission channel. The
+    # inline gloss and the impact reason are printed in the header by the
+    # renderer, so including them here produced a visible repeat per event.
+    # macro_narrative already returns comparison + channel. For a release with no
+    # stored per-release note, add the impact justification so the body still
+    # explains what is being measured.
     sentences = [
         macro_narrative(klass, event.previous, event.forecast, event.forecast is not None,
-                        name=event.short_name),
-        read_note(event.short_name, event.event_name) or justification,
+                        name=event.short_name, variant=variant),
     ]
+    if event.short_name not in _KNOWN:
+        sentences.append(justification)
     body = " ".join(t.strip().rstrip(".") + "." for t in sentences if t)
 
     scenarios: list[str] = []
@@ -415,16 +430,34 @@ def analyze_unlock_event(unlock: UnlockEvent, variant: int = 0) -> UnlockAnalysi
     if u.pct_circulating is None:
         confidence = CONF_LOW
 
+    # The reason (percentage, volume multiple, recipient class) is already on the
+    # card header and in the impact label; repeating it as the first sentence made
+    # every unlock open identically. The body carries only the token-specific note.
     body = unlock_narrative(u.token_symbol, tier, reason, u.pct_circulating, variant)
     return UnlockAnalysis(
         unlock=u,
         impact=tier,
         confidence=confidence,
         headline=headline,
-        body=f"{reason.capitalize() if reason else 'Supply share unavailable'}. {body}",
+        body=body,
         scope=unlock_scope(unlock_tranche_key(u.token_symbol, u.unlock_date_wib,
                                               u.unlock_amount, variant), variant),
     )
+
+
+def analyze_macro_events(events: list[MacroEvent]) -> list[MacroAnalysis]:
+    """Analyse every macro release, rotating the no-consensus phrasing.
+
+    Eight of ten releases can lack a published consensus in one week; without a
+    rotating variant they all opened with the identical sentence.
+    """
+    out: list[MacroAnalysis] = []
+    n = 0
+    for e in events:
+        out.append(analyze_macro_event(e, variant=n if e.forecast is None else 0))
+        if e.forecast is None:
+            n += 1
+    return out
 
 
 def analyze_unlock_events(unlocks: list[UnlockEvent]) -> list[UnlockAnalysis]:

@@ -29,7 +29,7 @@ from src.discord_publisher import DiscordPublisher
 from src.economic_calendar import collect_macro_events, group_by_day as macro_by_day
 from src.event_normalizer import MacroEvent, UnlockEvent
 from src.fundamental_analysis import (
-    analyze_macro_event,
+    analyze_macro_events,
     analyze_unlock_events,
     build_weekly_outlook,
 )
@@ -74,7 +74,7 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
 
     findings = validate_events(macro_events, unlock_events)
 
-    macro_analyses = [analyze_macro_event(e) for e in macro_events]
+    macro_analyses = analyze_macro_events(macro_events)
     # `variant` only rotates the closing Scope sentence so repeated tranches of the
     # same token do not print an identical line; the blast radius is unchanged.
     unlock_analyses = analyze_unlock_events(unlock_events)
