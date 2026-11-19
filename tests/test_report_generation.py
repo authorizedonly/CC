@@ -189,3 +189,47 @@ def test_discord_chunking_respects_limit():
 
 def test_discord_chunking_keeps_small_text_whole():
     assert chunk_for_discord("short text", 1900) == ["short text"]
+
+
+def test_outlook_section_a_is_a_table_of_groups(bundle):
+    """The four macro groups are compared side by side, not read as prose.
+
+    A paragraph cannot be scanned for a comparison: by the fourth sentence the
+    reader has lost the first three. One row per group solves that, and each row
+    must carry the releases it covers.
+    """
+    macro, unlocks, macro_an, unlock_an = bundle
+    outlook = build_weekly_outlook(WEEK, macro_an, unlock_an, macro, unlocks)
+    md = outlook.to_markdown(week_display(WEEK))
+
+    section = md.split("## A. Macro Environment")[1].split("## B.")[0]
+    assert "| Group | Releases | Read |" in section
+
+    rows = [l for l in section.splitlines() if l.startswith("| ") and "---" not in l]
+    rows = rows[1:]                      # drop the header row
+    assert rows, "no group rows"
+    labels = [r.split("|")[1].strip() for r in rows]
+    assert set(labels) <= {"Inflation", "Labour", "Growth", "Policy"}
+    # Every row names at least one release; an empty row tells the reader nothing.
+    for row in rows:
+        cells = [c.strip() for c in row.split("|")[1:-1]]
+        assert cells[1], f"{cells[0]} row has no releases"
+
+
+def test_outlook_section_a_has_no_duplicate_group(bundle):
+    """One row per group. Two rows for one group is the old repetition returning."""
+    macro, unlocks, macro_an, unlock_an = bundle
+    outlook = build_weekly_outlook(WEEK, macro_an, unlock_an, macro, unlocks)
+    labels = [g[0] for g in outlook.macro_groups]
+    assert len(labels) == len(set(labels))
+
+
+def test_outlook_weight_line_reports_counts_not_a_verdict(bundle):
+    """The lead-in is numbers only: state the count, let the reader judge."""
+    macro, unlocks, macro_an, unlock_an = bundle
+    outlook = build_weekly_outlook(WEEK, macro_an, unlock_an, macro, unlocks)
+    weight = outlook.macro_weight
+    assert weight
+    assert any(ch.isdigit() for ch in weight)
+    for banned in ("bullish", "bearish", "good", "bad", "strong", "weak"):
+        assert banned not in weight.lower()
