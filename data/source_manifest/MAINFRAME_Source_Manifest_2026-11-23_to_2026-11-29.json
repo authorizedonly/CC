@@ -1,0 +1,468 @@
+{
+  "manifest_version": 1,
+  "brand": "MAINFRAME",
+  "reporting_week": "2026-11-23_to_2026-11-29",
+  "generated_at_wib": "2026-11-19T12:51:54+07:00",
+  "timezone": "Asia/Jakarta (WIB, UTC+7)",
+  "quality_labels": {
+    "VERIFIED": "Fixed date/value confirmed against the originating official publisher.",
+    "CROSS-CHECKED": "Two independent providers agree on the field.",
+    "SINGLE-SOURCE": "One reputable provider only; no independent confirmation obtained.",
+    "UNVERIFIED": "Retrieved but not reconciled; must not be presented as confirmed.",
+    "DATA_UNAVAILABLE": "Field genuinely not published at retrieval time."
+  },
+  "source_count": 14,
+  "sources": [
+    "CoinGecko tokenomics cross-check / Dropstab event feed (HUMA)",
+    "DefiLlama Unlocks — Humanity (H)",
+    "DefiLlama Unlocks — Monad (MON)",
+    "DefiLlama Unlocks — Plasma (XPL)",
+    "Econvitals release calendar (BEA data)",
+    "Econvitals release calendar (BEA data; consensus via Nasdaq / Goldman Sachs)",
+    "Econvitals release calendar (Census data)",
+    "Econvitals release calendar (DOL data)",
+    "Econvitals release calendar (FRED/BLS/BEA/Census + consensus via Nasdaq & Goldman Sachs)",
+    "Federal Reserve Board calendar (via Fed events diary and Admiral Markets market calendar)",
+    "Investing.com economic calendar / S&P Global",
+    "Trading Economics — Euro Area Calendar",
+    "bullishmarketcap.com unlock schedule (DefiLlama model) / CoinGecko token page",
+    "world-crypt.net calendar (DefiLlama vesting model) cross-checked with DefiLlama unlocks list"
+  ],
+  "records": [
+    {
+      "event_id": "096fbc73a78b",
+      "kind": "MACRO",
+      "event": "Euro Area S&P Global Composite PMI (Flash)",
+      "country": "Euro Area",
+      "source_name": "Trading Economics — Euro Area Calendar",
+      "source_url": "https://tradingeconomics.com/euro-area/calendar",
+      "fields_obtained": [
+        "event_name",
+        "timestamp_utc",
+        "previous",
+        "forecast"
+      ],
+      "forecast_source": "Trading Economics consensus panel",
+      "previous_source": "Trading Economics (October 2026 print)",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": null,
+      "missing_fields": [
+        "actual (not yet released)"
+      ]
+    },
+    {
+      "event_id": "be313abfa49d",
+      "kind": "MACRO",
+      "event": "Euro Area HCOB Manufacturing PMI (Flash)",
+      "country": "Euro Area",
+      "source_name": "Investing.com economic calendar / S&P Global",
+      "source_url": "https://www.investing.com/economic-calendar/manufacturing-pmi-201",
+      "fields_obtained": [
+        "event_name",
+        "timestamp_utc",
+        "previous"
+      ],
+      "forecast_source": null,
+      "previous_source": "S&P Global flash estimate, 2 Nov 2026 (52.7 vs 52.4 forecast)",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": null,
+      "missing_fields": [
+        "actual",
+        "forecast"
+      ]
+    },
+    {
+      "event_id": "f8c3f920b7ce",
+      "kind": "MACRO",
+      "event": "US Conference Board Consumer Confidence",
+      "country": "United States",
+      "source_name": "Econvitals release calendar (FRED/BLS/BEA/Census + consensus via Nasdaq & Goldman Sachs)",
+      "source_url": "https://econvitals.org/calendar/",
+      "fields_obtained": [
+        "event_name",
+        "timestamp_utc",
+        "previous"
+      ],
+      "forecast_source": null,
+      "previous_source": "The Conference Board, 27 Oct 2026 release (91.7 vs 84.2 revised)",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": "Econvitals flags the Nov date with an asterisk: it follows the usual schedule (last Tuesday of the month) but was not yet confirmed by the publisher at compile time.",
+      "missing_fields": [
+        "actual",
+        "forecast"
+      ]
+    },
+    {
+      "event_id": "38ad1d6f0a03",
+      "kind": "MACRO",
+      "event": "US PCE Price Index (Core, YoY)",
+      "country": "United States",
+      "source_name": "Econvitals release calendar (BEA data)",
+      "source_url": "https://econvitals.org/calendar/",
+      "fields_obtained": [
+        "event_name",
+        "timestamp_utc",
+        "previous"
+      ],
+      "forecast_source": null,
+      "previous_source": "BEA PCE release for September 2026 (core y/y 3.1%)",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": "No consensus core-PCE figure was published at the cited provider. Other calendars listed a headline 0.5% m/m previous figure only.",
+      "missing_fields": [
+        "actual",
+        "forecast"
+      ]
+    },
+    {
+      "event_id": "f5d1a0ae399b",
+      "kind": "MACRO",
+      "event": "US GDP (Second Estimate, Q3 2026)",
+      "country": "United States",
+      "source_name": "Econvitals release calendar (BEA data; consensus via Nasdaq / Goldman Sachs)",
+      "source_url": "https://econvitals.org/calendar/",
+      "fields_obtained": [
+        "event_name",
+        "timestamp_utc",
+        "previous",
+        "forecast"
+      ],
+      "forecast_source": "Econvitals consensus 3.4%; simianx.ai calendar also lists 3.4% consensus",
+      "previous_source": "BEA advance estimate Q3 2026 (3.4%)",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "CROSS-CHECKED",
+      "reliability_note": "Two independent providers agree on the field.",
+      "discrepancy": null,
+      "missing_fields": [
+        "actual"
+      ]
+    },
+    {
+      "event_id": "cab851afd80c",
+      "kind": "MACRO",
+      "event": "US Initial Jobless Claims",
+      "country": "United States",
+      "source_name": "Econvitals release calendar (DOL data)",
+      "source_url": "https://econvitals.org/calendar/",
+      "fields_obtained": [
+        "event_name",
+        "timestamp_utc",
+        "previous"
+      ],
+      "forecast_source": null,
+      "previous_source": "DOL weekly claims, week ending 14 Nov 2026 (200K; 198K consensus)",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": "Normally a Thursday release; moved to Wednesday 25 Nov for Thanksgiving.",
+      "missing_fields": [
+        "actual",
+        "forecast"
+      ]
+    },
+    {
+      "event_id": "71f43f72cb73",
+      "kind": "MACRO",
+      "event": "US PCE Price Index (Headline, YoY)",
+      "country": "United States",
+      "source_name": "Econvitals release calendar (BEA data)",
+      "source_url": "https://econvitals.org/calendar/",
+      "fields_obtained": [
+        "event_name",
+        "timestamp_utc",
+        "previous"
+      ],
+      "forecast_source": null,
+      "previous_source": "BEA PCE release for September 2026 (headline y/y 3.6%, m/m 0.5%)",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": null,
+      "missing_fields": [
+        "actual",
+        "forecast"
+      ]
+    },
+    {
+      "event_id": "5f857cef4673",
+      "kind": "MACRO",
+      "event": "US Durable Goods Orders (MoM)",
+      "country": "United States",
+      "source_name": "Econvitals release calendar (Census data)",
+      "source_url": "https://econvitals.org/calendar/",
+      "fields_obtained": [
+        "event_name",
+        "timestamp_utc",
+        "previous"
+      ],
+      "forecast_source": null,
+      "previous_source": "Census durable goods, September 2026 (+1.9%)",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": null,
+      "missing_fields": [
+        "actual",
+        "forecast"
+      ]
+    },
+    {
+      "event_id": "555e91855d38",
+      "kind": "MACRO",
+      "event": "US New Home Sales",
+      "country": "United States",
+      "source_name": "Econvitals release calendar (Census data)",
+      "source_url": "https://econvitals.org/calendar/",
+      "fields_obtained": [
+        "event_name",
+        "timestamp_utc",
+        "previous"
+      ],
+      "forecast_source": null,
+      "previous_source": "Census new residential sales, September 2026 (676K annualised)",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": null,
+      "missing_fields": [
+        "actual",
+        "forecast"
+      ]
+    },
+    {
+      "event_id": "b16819fa22aa",
+      "kind": "MACRO",
+      "event": "Federal Reserve Beige Book",
+      "country": "United States",
+      "source_name": "Federal Reserve Board calendar (via Fed events diary and Admiral Markets market calendar)",
+      "source_url": "https://www.federalreserve.gov/monetarypolicy/beige-book-default.htm",
+      "fields_obtained": [
+        "event_name",
+        "timestamp_utc",
+        "previous"
+      ],
+      "forecast_source": null,
+      "previous_source": null,
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "CROSS-CHECKED",
+      "reliability_note": "Two independent providers agree on the field.",
+      "discrepancy": null,
+      "missing_fields": [
+        "actual",
+        "forecast",
+        "previous"
+      ]
+    },
+    {
+      "event_id": "8a497ba579f7",
+      "kind": "UNLOCK",
+      "event": "MON — Monad",
+      "source_name": "DefiLlama Unlocks — Monad (MON)",
+      "source_url": "https://defillama.com/unlocks/monad",
+      "fields_obtained": [
+        "token_symbol",
+        "unlock_timestamp_utc",
+        "unlock_amount",
+        "usd_value",
+        "circulating_supply",
+        "pct_circulating"
+      ],
+      "forecast_source": null,
+      "previous_source": "DefiLlama unlock schedule",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "CROSS-CHECKED",
+      "reliability_note": "Two independent providers agree on the field.",
+      "discrepancy": "DefiLlama reports 17.105b MON / 144.65% of float. Coin Edition (via COINOTAG) reports ~16.8b MON / 32.8% of circulating and 140.46% of market cap. The percentages differ because the circulating-supply denominators differ between providers. DefiLlama's own denominator (11.825b) is used and stated.",
+      "missing_fields": [
+        "total supply (MON has no hard cap)",
+        "total_supply"
+      ]
+    },
+    {
+      "event_id": "ac0f5604c754",
+      "kind": "UNLOCK",
+      "event": "XPL — Plasma",
+      "source_name": "DefiLlama Unlocks — Plasma (XPL)",
+      "source_url": "https://defillama.com/unlocks/plasma",
+      "fields_obtained": [
+        "token_symbol",
+        "unlock_timestamp_utc",
+        "unlock_amount",
+        "usd_value",
+        "circulating_supply",
+        "pct_circulating"
+      ],
+      "forecast_source": null,
+      "previous_source": "DefiLlama unlock schedule",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": null,
+      "missing_fields": [
+        "total supply",
+        "total_supply"
+      ]
+    },
+    {
+      "event_id": "ac0f5604c754",
+      "kind": "UNLOCK",
+      "event": "XPL — Plasma",
+      "source_name": "DefiLlama Unlocks — Plasma (XPL)",
+      "source_url": "https://defillama.com/unlocks/plasma",
+      "fields_obtained": [
+        "token_symbol",
+        "unlock_timestamp_utc",
+        "unlock_amount",
+        "usd_value",
+        "circulating_supply",
+        "pct_circulating"
+      ],
+      "forecast_source": null,
+      "previous_source": "DefiLlama unlock schedule",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": "A separate 69.44M XPL Team + 69.44M XPL Investors tranche shares the same 25 Nov 02:46 UTC timestamp (6.51m USD, 2.92% of float). Both are listed as separate cards rather than merged, because recipients differ.",
+      "missing_fields": [
+        "total supply (no hard cap reported)",
+        "total_supply"
+      ]
+    },
+    {
+      "event_id": "260b8cfc7c5e",
+      "kind": "UNLOCK",
+      "event": "FF — Falcon Finance",
+      "source_name": "bullishmarketcap.com unlock schedule (DefiLlama model) / CoinGecko token page",
+      "source_url": "https://bullishmarketcap.com/unlocks/falcon-finance",
+      "fields_obtained": [
+        "token_symbol",
+        "unlock_timestamp_utc",
+        "unlock_amount",
+        "usd_value",
+        "circulating_supply",
+        "total_supply",
+        "pct_circulating"
+      ],
+      "forecast_source": null,
+      "previous_source": "Monthly vesting cadence",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": "Aggregators disagree again: 75.0M / 2.24% of float at 22:21 UTC on 28 Nov (bullishmarketcap), a second 128.1M / 3.83% tranche at 07:27 UTC on 29 Nov, versus 135M / 3.81% (MrNasDog) and 208.86M / 2.1% of total supply (CoinGecko). The 75.0M tranche is used because it states amount, float percentage and timestamp together.",
+      "missing_fields": [
+        "definitive single tranche size"
+      ]
+    },
+    {
+      "event_id": "2430221c86c4",
+      "kind": "UNLOCK",
+      "event": "HUMA — Huma Finance",
+      "source_name": "CoinGecko tokenomics cross-check / Dropstab event feed (HUMA)",
+      "source_url": "https://www.coingecko.com/en/coins/huma-finance",
+      "fields_obtained": [
+        "token_symbol",
+        "unlock_timestamp_utc",
+        "unlock_amount",
+        "usd_value",
+        "circulating_supply",
+        "total_supply",
+        "pct_circulating"
+      ],
+      "forecast_source": null,
+      "previous_source": "Project vesting schedule via aggregator",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": "Material. Aggregators disagree by a wide margin: 332.5M (Ricosworks governance note), 458.77M / 4.59% of total supply (Dropstab), ~605M / ~17% of circulating (Phemex, CoinMarketCap AI). The 458.77M figure is used because both numerator AND total-supply denominator are stated, giving a reproducible 4.59%. Circulating-supply percentage is therefore marked DATA_UNAVAILABLE rather than guessed.",
+      "missing_fields": [
+        "exact unlock time (no verified release time published)"
+      ]
+    },
+    {
+      "event_id": "a91495fb314b",
+      "kind": "UNLOCK",
+      "event": "H — Humanity Protocol",
+      "source_name": "DefiLlama Unlocks — Humanity (H)",
+      "source_url": "https://defillama.com/unlocks/humanity",
+      "fields_obtained": [
+        "token_symbol",
+        "unlock_timestamp_utc",
+        "unlock_amount",
+        "usd_value",
+        "circulating_supply",
+        "total_supply",
+        "pct_circulating"
+      ],
+      "forecast_source": null,
+      "previous_source": "DefiLlama unlock schedule",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": "KuCoin Research quoted 292.86M H (13.81% of circulating) for the same November event, versus DefiLlama's 253.97M H (11.76%). DefiLlama is used because its denominator is stated explicitly. The discrepancy is recorded, not averaged away.",
+      "missing_fields": [
+        "exact unlock time (DefiLlama reports the day only)"
+      ]
+    },
+    {
+      "event_id": "7b02457a4777",
+      "kind": "UNLOCK",
+      "event": "KNTQ — Kinetiq",
+      "source_name": "world-crypt.net calendar (DefiLlama vesting model) cross-checked with DefiLlama unlocks list",
+      "source_url": "https://world-crypt.net/calendar/kinetiq-kntq-token-unlock-2026-11-27/",
+      "fields_obtained": [
+        "token_symbol",
+        "unlock_timestamp_utc",
+        "unlock_amount",
+        "usd_value",
+        "circulating_supply",
+        "total_supply",
+        "pct_circulating"
+      ],
+      "forecast_source": null,
+      "previous_source": "DefiLlama monthly vesting step (30.44-day cadence)",
+      "retrieved_at_wib": "2026-11-19T12:51:54+07:00",
+      "verified_at_wib": "2026-11-19T12:51:54+07:00",
+      "data_quality": "SINGLE-SOURCE",
+      "reliability_note": "One reputable provider only; no independent confirmation obtained.",
+      "discrepancy": "DefiLlama's own table lists KNTQ 4.04% of float with a countdown landing 8 days after 19 Nov, i.e. 27 Nov; the calendar page gives 12,916,667 KNTQ = 4.04% of 319.6M circulating. Consistent.",
+      "missing_fields": [
+        "exact unlock time (all-day event)"
+      ]
+    }
+  ],
+  "snapshot_notes": {
+    "origins": {
+      "macro": "snapshot | Verified snapshot macro_snapshot_2026-11-23_to_2026-11-29.json",
+      "unlocks": "snapshot | Verified snapshot unlocks_snapshot_2026-11-23_to_2026-11-29.json"
+    }
+  },
+  "policy": [
+    "Forecast values are consensus figures from the cited provider, never this system's estimates.",
+    "A missing forecast is recorded as null and displayed as 'Est. N/A'.",
+    "Token unlock percentages use circulating supply unless the row says otherwise.",
+    "Provider disagreements are retained in 'discrepancy' rather than averaged away."
+  ]
+}

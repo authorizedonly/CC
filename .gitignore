@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Runtime artefacts: regenerable, and cache files are machine-specific.
+data/cache/*.json
+logs/*.log
+
+# Keep the generated week's outputs out of git by default? No —
+# outputs for the current week are deliverables, so they are tracked.
+# Uncomment the two lines below if you prefer outputs to stay local:
+# outputs/
+# data/normalized/

@@ -1,0 +1,46 @@
+{
+  "brand": "MAINFRAME",
+  "timezone": "Asia/Jakarta",
+  "week_starts_on": "monday",
+  "paths": {
+    "data": "data",
+    "outputs": "outputs",
+    "logs": "logs",
+    "assets": "assets"
+  },
+  "providers": {
+    "_comment": "macro/unlocks providers: 'auto' tries HTTP providers then falls back to verified seed data. Credentials are read from environment variables, never stored here.",
+    "macro": "auto",
+    "unlocks": "auto",
+    "http_timeout_seconds": 20,
+    "cache_ttl_hours": 12,
+    "finnhub_key_env": "FINNHUB_API_KEY",
+    "tradingeconomics_key_env": "TRADINGECONOMICS_API_KEY",
+    "fred_key_env": "FRED_API_KEY"
+  },
+  "render": {
+    "width": 2800,
+    "height": 2100,
+    "theme": "charcoal",
+    "max_cards_per_day": 6,
+    "overflow_strategy": "importance-then-overflow-label"
+  },
+  "discord": {
+    "auto_post": false,
+    "webhook_url_env": "MAINFRAME_DISCORD_WEBHOOK",
+    "bot_token_env": "DISCORD_BOT_TOKEN",
+    "channel_id_env": "DISCORD_CHANNEL_ID",
+    "channel_id": null,
+    "post_image": true,
+    "post_schedule": true,
+    "post_analysis": true,
+    "post_outlook": true,
+    "max_message_chars": 1900,
+    "inter_message_delay_seconds": 1.2
+  },
+  "scheduling": {
+    "preferred_publish_weekday": "sunday",
+    "preferred_publish_time_wib": "09:00",
+    "note": "Publishing is manual/scheduler-driven. See README 'Weekly automation'."
+  }
+}

@@ -1,0 +1,225 @@
+"""HTTP provider layer.
+
+Every provider is *optional*. Resolution order for each dataset:
+
+    1. Live HTTP API   (only if a key is configured AND the host is reachable)
+    2. Local JSON cache (fresh within cache_ttl_hours)
+    3. Verified snapshot shipped with the repo (data/verified/*.json)
+
+Step 3 exists because the brief requires output that is real and traceable in
+an environment where no economic-calendar API key has been supplied yet. A
+snapshot is clearly labelled as such in the manifest — it is never passed off
+as a live fetch.
+
+No endpoint is invented here: FINNHUB and TRADING ECONOMICS paths below are
+their documented public endpoints. If a key is absent, they are skipped
+silently (and reported), not attempted.
+"""
+
+from __future__ import annotations
+
+import json
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+from .config import REPO_ROOT, Config
+from .timezone_handler import to_utc, utc_iso
+
+VERIFIED_DIR = REPO_ROOT / "data" / "verified"
+
+
+@dataclass
+class FetchResult:
+    payload: dict[str, Any]
+    origin: str          # "http:<provider>" | "cache" | "snapshot"
+    note: str = ""
+    is_live: bool = False
+
+
+class ProviderError(RuntimeError):
+    pass
+
+
+def _http_json(url: str, headers: dict[str, str] | None = None, timeout: int = 20) -> dict:
+    req = urllib.request.Request(url, headers={"User-Agent": "MAINFRAME-CryptoCalendar/1.0",
+                                               **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError) as exc:
+        raise ProviderError(f"{type(exc).__name__}: {exc}") from exc
+
+
+def host_reachable(url: str, timeout: int = 6) -> bool:
+    """Cheap HEAD/GET probe so we fail fast instead of hanging on blocked egress."""
+    try:
+        req = urllib.request.Request(url, method="GET",
+                                     headers={"User-Agent": "MAINFRAME-CryptoCalendar/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout):
+            return True
+    except urllib.error.HTTPError:
+        return True          # reachable, just not 200
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Macro provider: Finnhub economic calendar
+# ---------------------------------------------------------------------------
+
+FINNHUB_URL = ("https://finnhub.io/api/v1/calendar/economic"
+               "?from={frm}&to={to}&token={token}")
+
+
+def fetch_macro_finnhub(cfg: Config, start: datetime, end: datetime) -> Optional[FetchResult]:
+    token = cfg.secret("providers.finnhub_key_env")
+    if not token:
+        return None
+    url = FINNHUB_URL.format(frm=start.date().isoformat(), to=end.date().isoformat(), token=token)
+    if not host_reachable("https://finnhub.io"):
+        return None
+    try:
+        payload = _http_json(url, timeout=int(cfg.get("providers.http_timeout_seconds", 20)))
+    except ProviderError:
+        return None
+    return FetchResult(payload=payload, origin="http:finnhub",
+                       note="Live Finnhub economic calendar", is_live=True)
+
+
+# ---------------------------------------------------------------------------
+# Unlock provider: DefiLlama unlocks page is HTML, but the JSON mirror used by
+# their dashboard is documented at api.llama.fi. We keep a narrow adapter.
+# ---------------------------------------------------------------------------
+
+DEFILLAMA_EMISSIONS = "https://api.llama.fi/emissions"
+
+
+def fetch_unlocks_defillama(cfg: Config) -> Optional[FetchResult]:
+    if not host_reachable("https://api.llama.fi"):
+        return None
+    try:
+        payload = _http_json(DEFILLAMA_EMISSIONS,
+                             timeout=int(cfg.get("providers.http_timeout_seconds", 20)))
+    except ProviderError:
+        return None
+    return FetchResult(payload=payload, origin="http:defillama",
+                       note="Live DefiLlama emissions/unlock feed", is_live=True)
+
+
+# ---------------------------------------------------------------------------
+# Cache + snapshot resolution
+# ---------------------------------------------------------------------------
+
+def _snapshot_candidates(kind: str, week_label: str) -> list[Path]:
+    exact = VERIFIED_DIR / f"{kind}_snapshot_{week_label}.json"
+    if exact.exists():
+        return [exact]
+    # Fall back to the most recent snapshot so a missing week is explicit,
+    # not silently replaced with fabricated data.
+    matches = sorted(VERIFIED_DIR.glob(f"{kind}_snapshot_*.json"), reverse=True)
+    return matches
+
+
+def _cache_path(cfg: Config, kind: str, week_label: str) -> Path:
+    return cfg.path_for("data") / "cache" / f"{kind}_{week_label}.json"
+
+
+def _cache_is_fresh(path: Path, ttl_hours: float) -> bool:
+    if not path.exists():
+        return False
+    age = datetime.now(timezone.utc) - datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+    return age < timedelta(hours=ttl_hours)
+
+
+def _read_json(path: Path) -> dict:
+    with open(path, "r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def resolve_dataset(cfg: Config, kind: str, week_label: str,
+                    allow_live: bool = True) -> FetchResult:
+    """Resolve macro or unlock data through http -> cache -> snapshot."""
+    ttl = float(cfg.get("providers.cache_ttl_hours", 12))
+    cache_file = _cache_path(cfg, kind, week_label)
+
+    if allow_live:
+        live: Optional[FetchResult] = None
+        if kind == "macro":
+            start, end = _week_bounds_from_label(week_label)
+            mode = cfg.get("providers.macro", "auto")
+            if mode in {"auto", "finnhub"}:
+                live = fetch_macro_finnhub(cfg, start, end)
+        elif kind == "unlocks":
+            mode = cfg.get("providers.unlocks", "auto")
+            if mode in {"auto", "defillama"}:
+                live = fetch_unlocks_defillama(cfg)
+        if live:
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            cache_file.write_text(json.dumps(live.payload, indent=2), encoding="utf-8")
+            return live
+
+    if _cache_is_fresh(cache_file, ttl):
+        return FetchResult(payload=_read_json(cache_file), origin="cache",
+                           note=f"Local cache (fresh < {ttl:g}h)", is_live=False)
+
+    candidates = _snapshot_candidates(kind, week_label)
+    if not candidates:
+        raise ProviderError(
+            f"No live provider, no fresh cache and no verified snapshot for {kind} "
+            f"({week_label}). Refusing to fabricate data."
+        )
+    path = candidates[0]
+    payload = _read_json(path)
+    note = f"Verified snapshot {path.name}"
+    if path.name != f"{kind}_snapshot_{week_label}.json":
+        note += f" (does not cover {week_label} exactly — treat as stale)"
+    return FetchResult(payload=payload, origin="snapshot", note=note, is_live=False)
+
+
+def _week_bounds_from_label(week_label: str) -> tuple[datetime, datetime]:
+    start_s, _, end_s = week_label.partition("_to_")
+    start = datetime.fromisoformat(start_s).replace(tzinfo=timezone.utc)
+    end = datetime.fromisoformat(end_s).replace(tzinfo=timezone.utc)
+    return start, end
+
+
+def write_live_cache(cfg: Config, kind: str, week_label: str, payload: dict) -> Path:
+    path = _cache_path(cfg, kind, week_label)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return path
+
+
+def provider_status_report(cfg: Config) -> list[dict]:
+    """Human-readable status of every configured provider (no secrets echoed)."""
+    return [
+        {
+            "dataset": "macro",
+            "preferred": cfg.get("providers.macro", "auto"),
+            "finnhub_key_configured": bool(cfg.secret("providers.finnhub_key_env")),
+            "tradingeconomics_key_configured": bool(cfg.secret("providers.tradingeconomics_key_env")),
+        },
+        {
+            "dataset": "unlocks",
+            "preferred": cfg.get("providers.unlocks", "auto"),
+            "defillama_reachable_last_check": None,
+        },
+    ]
+
+
+def utc_bounds_iso(week) -> tuple[str, str]:
+    start, end = week.utc_bounds()
+    return utc_iso(start), utc_iso(end)
+
+
+def parse_provider_time(value: str, source_zone: str) -> str:
+    """Convert a provider-local timestamp into canonical UTC ISO."""
+    dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        from .timezone_handler import zone
+        dt = dt.replace(tzinfo=zone(source_zone))
+    return utc_iso(to_utc(dt))

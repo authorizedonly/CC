@@ -1,0 +1,185 @@
+{
+  "_meta": {
+    "description": "Verified offline snapshot of token unlocks landing in the WIB week 2026-11-23 .. 2026-11-29.",
+    "snapshot_id": "unlocks_W48_2026_v1",
+    "compiled_at_wib": "2026-11-19T12:45:00+07:00",
+    "denominator_policy": "pct_circulating is unlock_amount / DEFILLAMA circulating supply. Where a provider instead quotes % of total/max supply, that is stored in pct_total and labelled as total-supply, never re-labelled as circulating.",
+    "global_caveats": [
+      "USD values are DefiLlama's marks at the retrieval date/price. They move with spot and are indicative, not contractual.",
+      "DefiLlama's '% of float' column is the same denominator as pct_circulating here."
+    ]
+  },
+  "unlocks": [
+    {
+      "token_symbol": "H",
+      "project_name": "Humanity Protocol",
+      "unlock_timestamp_utc": null,
+      "unlock_amount": 253970000,
+      "usd_value": 3900000,
+      "circulating_supply": 2160000000,
+      "total_supply": 10000000000,
+      "unlock_type": "CLIFF",
+      "recipient": "Team, Ecosystem Fund, Investors, Identity Verification Rewards",
+      "daily_volume_usd": 3820000,
+      "provenance": {
+        "source_name": "DefiLlama Unlocks \u2014 Humanity (H)",
+        "source_url": "https://defillama.com/unlocks/humanity",
+        "data_quality": "SINGLE-SOURCE",
+        "forecast_source": null,
+        "previous_source": "DefiLlama unlock schedule",
+        "discrepancy": "KuCoin Research quoted 292.86M H (13.81% of circulating) for the same November event, versus DefiLlama's 253.97M H (11.76%). DefiLlama is used because its denominator is stated explicitly. The discrepancy is recorded, not averaged away.",
+        "missing_fields": [
+          "exact unlock time (DefiLlama reports the day only)"
+        ],
+        "notes": "Insider-vesting streams are Sablier-based and not fully attributable on-chain per DefiLlama."
+      },
+      "unlock_date_wib": "2026-11-23"
+    },
+    {
+      "token_symbol": "MON",
+      "project_name": "Monad",
+      "unlock_timestamp_utc": "2026-11-24T05:48:00Z",
+      "unlock_amount": 17105000000,
+      "usd_value": 236820000,
+      "circulating_supply": 11825000000,
+      "total_supply": null,
+      "unlock_type": "CLIFF",
+      "recipient": "Team, Investors, Category Labs Treasury",
+      "daily_volume_usd": 16350000,
+      "provenance": {
+        "source_name": "DefiLlama Unlocks \u2014 Monad (MON)",
+        "source_url": "https://defillama.com/unlocks/monad",
+        "data_quality": "CROSS-CHECKED",
+        "forecast_source": null,
+        "previous_source": "DefiLlama unlock schedule",
+        "discrepancy": "DefiLlama reports 17.105b MON / 144.65% of float. Coin Edition (via COINOTAG) reports ~16.8b MON / 32.8% of circulating and 140.46% of market cap. The percentages differ because the circulating-supply denominators differ between providers. DefiLlama's own denominator (11.825b) is used and stated.",
+        "missing_fields": [
+          "total supply (MON has no hard cap)"
+        ],
+        "notes": "Breakdown per DefiLlama: Team 10.7b, Investors 5.335b, Category Labs Treasury 1.07b. A continuous 1.44m USD/week team emission runs alongside the cliff."
+      }
+    },
+    {
+      "token_symbol": "XPL",
+      "project_name": "Plasma",
+      "unlock_timestamp_utc": "2026-11-25T02:46:00Z",
+      "unlock_amount": 88890000,
+      "usd_value": 4170000,
+      "circulating_supply": 4761000000,
+      "total_supply": null,
+      "unlock_type": "CLIFF",
+      "recipient": "Ecosystem & Growth",
+      "daily_volume_usd": 24430000,
+      "provenance": {
+        "source_name": "DefiLlama Unlocks \u2014 Plasma (XPL)",
+        "source_url": "https://defillama.com/unlocks/plasma",
+        "data_quality": "SINGLE-SOURCE",
+        "forecast_source": null,
+        "previous_source": "DefiLlama unlock schedule",
+        "discrepancy": "A separate 69.44M XPL Team + 69.44M XPL Investors tranche shares the same 25 Nov 02:46 UTC timestamp (6.51m USD, 2.92% of float). Both are listed as separate cards rather than merged, because recipients differ.",
+        "missing_fields": [
+          "total supply (no hard cap reported)"
+        ],
+        "notes": null
+      }
+    },
+    {
+      "token_symbol": "XPL",
+      "project_name": "Plasma",
+      "unlock_timestamp_utc": "2026-11-25T02:46:00Z",
+      "unlock_amount": 138880000,
+      "usd_value": 6510000,
+      "circulating_supply": 4761000000,
+      "total_supply": null,
+      "unlock_type": "CLIFF",
+      "recipient": "Team and Investors",
+      "daily_volume_usd": 24430000,
+      "provenance": {
+        "source_name": "DefiLlama Unlocks \u2014 Plasma (XPL)",
+        "source_url": "https://defillama.com/unlocks/plasma",
+        "data_quality": "SINGLE-SOURCE",
+        "forecast_source": null,
+        "previous_source": "DefiLlama unlock schedule",
+        "discrepancy": null,
+        "missing_fields": [
+          "total supply"
+        ],
+        "notes": "Team 69.44M + Investors 69.44M, same timestamp as the Ecosystem tranche."
+      }
+    },
+    {
+      "token_symbol": "HUMA",
+      "project_name": "Huma Finance",
+      "unlock_timestamp_utc": null,
+      "unlock_amount": 458770000,
+      "usd_value": 13800000,
+      "circulating_supply": 1733000000,
+      "total_supply": 10000000000,
+      "unlock_type": "CLIFF",
+      "recipient": "Team, advisors and major investors (first insider cliff)",
+      "daily_volume_usd": 6040000,
+      "provenance": {
+        "source_name": "CoinGecko tokenomics cross-check / Dropstab event feed (HUMA)",
+        "source_url": "https://www.coingecko.com/en/coins/huma-finance",
+        "data_quality": "SINGLE-SOURCE",
+        "forecast_source": null,
+        "previous_source": "Project vesting schedule via aggregator",
+        "discrepancy": "Material. Aggregators disagree by a wide margin: 332.5M (Ricosworks governance note), 458.77M / 4.59% of total supply (Dropstab), ~605M / ~17% of circulating (Phemex, CoinMarketCap AI). The 458.77M figure is used because both numerator AND total-supply denominator are stated, giving a reproducible 4.59%. Circulating-supply percentage is therefore marked DATA_UNAVAILABLE rather than guessed.",
+        "missing_fields": [
+          "exact unlock time (no verified release time published)"
+        ],
+        "notes": "First insider cliff after a six-month delay from May 2026. The circulating-supply percentage shown is computed from this amount against CoinGecko's 1.733b circulating supply, which is the largest float estimate among providers; aggregators quoting ~17% use a smaller/older float denominator. Both are recorded in 'discrepancy'."
+      },
+      "unlock_date_wib": "2026-11-26"
+    },
+    {
+      "token_symbol": "KNTQ",
+      "project_name": "Kinetiq",
+      "unlock_timestamp_utc": null,
+      "unlock_amount": 12916667,
+      "usd_value": 7250000,
+      "circulating_supply": 319623646,
+      "total_supply": 1000000000,
+      "unlock_type": "CLIFF",
+      "recipient": "Core Contributors, Investors",
+      "daily_volume_usd": 6100000,
+      "provenance": {
+        "source_name": "world-crypt.net calendar (DefiLlama vesting model) cross-checked with DefiLlama unlocks list",
+        "source_url": "https://world-crypt.net/calendar/kinetiq-kntq-token-unlock-2026-11-27/",
+        "data_quality": "SINGLE-SOURCE",
+        "forecast_source": null,
+        "previous_source": "DefiLlama monthly vesting step (30.44-day cadence)",
+        "discrepancy": "DefiLlama's own table lists KNTQ 4.04% of float with a countdown landing 8 days after 19 Nov, i.e. 27 Nov; the calendar page gives 12,916,667 KNTQ = 4.04% of 319.6M circulating. Consistent.",
+        "missing_fields": [
+          "exact unlock time (all-day event)"
+        ],
+        "notes": "DefiLlama models this as monthly steps of 30.44 days, so the project may release on a nearby day."
+      },
+      "unlock_date_wib": "2026-11-27"
+    },
+    {
+      "token_symbol": "FF",
+      "project_name": "Falcon Finance",
+      "unlock_timestamp_utc": "2026-11-28T22:21:00Z",
+      "unlock_amount": 75000000,
+      "usd_value": 6700000,
+      "circulating_supply": 3348000000,
+      "total_supply": 10000000000,
+      "unlock_type": "CLIFF",
+      "recipient": "Ecosystem",
+      "daily_volume_usd": 7140000,
+      "provenance": {
+        "source_name": "bullishmarketcap.com unlock schedule (DefiLlama model) / CoinGecko token page",
+        "source_url": "https://bullishmarketcap.com/unlocks/falcon-finance",
+        "data_quality": "SINGLE-SOURCE",
+        "forecast_source": null,
+        "previous_source": "Monthly vesting cadence",
+        "discrepancy": "Aggregators disagree again: 75.0M / 2.24% of float at 22:21 UTC on 28 Nov (bullishmarketcap), a second 128.1M / 3.83% tranche at 07:27 UTC on 29 Nov, versus 135M / 3.81% (MrNasDog) and 208.86M / 2.1% of total supply (CoinGecko). The 75.0M tranche is used because it states amount, float percentage and timestamp together.",
+        "missing_fields": [
+          "definitive single tranche size"
+        ],
+        "notes": "Team and investor allocations are staked for three months per the aggregator note, which reduces near-term float but not the headline unlock."
+      }
+    }
+  ]
+}

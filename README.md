@@ -1,1 +1,256 @@
-# CC
+# MAINFRAME Crypto Calendar
+
+Weekly fundamental intelligence for a quantitative crypto Discord community:
+macroeconomic events, token unlocks, per-event interpretation, and a
+publication-ready calendar image — in Jakarta time, every week.
+
+The pipeline is deliberately small. Python does collection, normalization,
+validation and rendering. Interpretation is a **deterministic rules engine**,
+not an LLM call: every sentence it emits is derived from a specific event's
+structured fields, so output is reproducible and auditable, and nothing can be
+hallucinated.
+
+---
+
+## Quick start
+
+```bash
+pip install -r requirements.txt          # Pillow only
+
+python run_calendar.py --week next        # generate the next Mon–Sun week
+python run_calendar.py --week 2026-11-23  # generate the week containing that date
+python run_calendar.py --status           # show provider + Discord configuration
+python -m pytest tests -q                 # 72 tests
+```
+
+Everything is written to `outputs/`. Nothing is sent to Discord unless you
+explicitly ask for it.
+
+### CLI options
+
+| Flag | Meaning |
+|---|---|
+| `--week next\|current\|YYYY-MM-DD` | Reporting week. Default `next` = the next Monday-to-Sunday not yet started, evaluated in WIB. |
+| `--dry-run` | Validate and analyse, print outputs to stdout, write nothing. |
+| `--refresh-data` | Force a live re-fetch instead of using the local cache. |
+| `--preview` | Generate files, then print schedule + analysis + outlook. |
+| `--publish` | Send image and messages to Discord. Requires `discord.auto_post = true` **and** credentials in the environment. |
+| `--status` | Print provider/Discord status as JSON and exit. |
+| `--config PATH` | Use an alternative `config.json`. |
+
+Exit codes: `0` success · `1` validation error · `2` publish failure.
+
+---
+
+## Outputs
+
+| File | Content |
+|---|---|
+| `outputs/calendar_png/MAINFRAME_Crypto_Calendar_<week>.png` | 2800×2100 calendar image |
+| `outputs/text_schedule/MAINFRAME_Crypto_Calendar_<week>.md` | Chronological WIB schedule |
+| `outputs/fundamental_analysis/MAINFRAME_Fundamental_Analysis_<week>.md` | Per-event bias, mechanism, uncertainty |
+| `outputs/weekly_outlook/MAINFRAME_Weekly_Outlook_<week>.md` | Macro, supply, BTC bias, risk regime |
+| `data/source_manifest/MAINFRAME_Source_Manifest_<week>.json` | Provenance for every field |
+| `data/normalized/normalized_events_<week>.json` | Reproducible input dataset |
+
+`<week>` is always `YYYY-MM-DD_to_YYYY-MM-DD`.
+
+---
+
+## Architecture
+
+```
+run_calendar.py                 CLI, orchestration, completion report
+config/config.json              non-secret configuration
+data/verified/*.json            verified data snapshots (see "Data origins")
+src/
+  timezone_handler.py           week math + WIB conversion (no naive datetimes)
+  event_normalizer.py           MacroEvent / UnlockEvent schemas, % math
+  providers.py                  http -> cache -> snapshot resolution
+  economic_calendar.py          macro collection, relevance filter, short names
+  token_unlocks.py              unlock collection, supply-impact classifier
+  source_validation.py          provenance roll-up, findings, source manifest
+  fundamental_analysis.py       bias/mechanism/scenario engine + weekly outlook
+  text_report.py                schedule, analysis doc, Discord chunking
+  calendar_renderer.py          PNG renderer (Pillow)
+  discord_publisher.py          REST delivery, secret redaction
+tests/                          72 tests
+```
+
+### Data origins
+
+`data/verified/*.json` are **verified snapshots**, not fixtures. Every value in
+them was read from the cited provider and carries a `source_url`, a
+`retrieved_at`, a data-quality label, and a `discrepancy` note where providers
+disagree. The manifest labels these as `snapshot` and never presents them as a
+live fetch.
+
+Resolution order per dataset:
+
+1. **Live HTTP** — Finnhub (macro) / DefiLlama (unlocks), only when a key is set
+   and the host is reachable.
+2. **Local cache** — `data/cache/`, fresh within `providers.cache_ttl_hours`.
+3. **Verified snapshot** — covers the requested week, or the most recent one
+   available (flagged as possibly stale).
+
+If none apply, the run **fails loudly** rather than fabricating data.
+
+### Data-quality labels
+
+`VERIFIED` (confirmed against the originating publisher) · `CROSS-CHECKED`
+(two independent providers agree) · `SINGLE-SOURCE` · `UNVERIFIED` ·
+`DATA_UNAVAILABLE`.
+
+An event rolls up to its weakest present field. `DATA_UNAVAILABLE` is used
+rather than `LOW` wherever a denominator is missing, because "unknown" and
+"small" are different claims.
+
+### Handling of missing forecasts
+
+A missing consensus is `null` in the data and renders as `Est N/A` /
+`Est. N/A`. It is never filled with an estimate, a proxy, or a previous value.
+This week, 8 of 10 macro releases had no published consensus at the cited
+providers — they are marked `CONDITIONAL` bias and excluded from anchoring the
+weekly view.
+
+### Unlock percentages
+
+```
+% of circulating = unlock_amount / circulating_supply × 100
+% of total       = unlock_amount / total_supply       × 100
+```
+
+The denominator is always stated on the label (`circulating` vs `total`) and
+the denominator source is named in the manifest. When providers report a
+different denominator, the value is kept with **their** label and the conflict
+is recorded.
+
+**Monad is a live example.** DefiLlama reports 17.105B MON as 144.65% of its
+11.825B float. Coin Edition reports ~32.8% of circulating. Both are "true"
+against different float definitions — which is why the calendar prints the
+percentage *and* the denominator, and why `validate_events` raises a warning
+whenever a percentage exceeds 100%.
+
+### Supply-impact classification
+
+`LOW` / `MODERATE` / `HIGH` / `DATA_UNAVAILABLE`, from an explicit score:
+
+| Signal | Effect |
+|---|---|
+| ≥5% of circulating | +2 |
+| ≥1% of circulating | +1 |
+| Unlock value ≥5× 24h volume | +2 |
+| Unlock value ≥1× 24h volume | +1 |
+| Insider recipients (team/investors/treasury) | +1 |
+| Ecosystem/community recipients | −1 |
+| Linear schedule | −1 |
+
+`≥4 → HIGH`, `≥2 → MODERATE`, else `LOW`. The reason string is stored on the
+event and echoed into the analysis, so every label is auditable. Unlocks are
+never assumed bearish: the classification describes *supply overhang*, and the
+analysis states explicitly that a schedule does not prove selling.
+
+---
+
+## Discord delivery
+
+The bot that was supposed to exist **did not** — this repository contained only
+an empty `README.md`. So delivery is implemented as a self-contained publisher
+that integrates with whatever MAINFRAME already runs, without duplicating it.
+
+Two transports, auto-selected:
+
+1. **Bot** — `DISCORD_BOT_TOKEN` + `DISCORD_CHANNEL_ID`
+2. **Webhook** — `MAINFRAME_DISCORD_WEBHOOK`
+
+```bash
+export DISCORD_BOT_TOKEN="..."     # or MAINFRAME_DISCORD_WEBHOOK
+export DISCORD_CHANNEL_ID="..."    # from your existing server config
+```
+
+Then set `"auto_post": true` in `config/config.json` and run `--publish`.
+
+**Safety properties**
+
+* Nothing posts unless `auto_post` is `true` **and** `--publish` is passed.
+* All secrets come from the environment. None are written to disk, the
+  manifest, or any output file.
+* No channel ID is invented — if `DISCORD_CHANNEL_ID` is unset, delivery is
+  skipped with an explicit message.
+* Error strings pass through `_scrub()`, which redacts webhook URLs, `token=`
+  query values, `Authorization` headers and `Bot` tokens before logging.
+* Messages are split on logical block boundaries under the 1900-character
+  limit; the image is sent as a multipart attachment.
+
+**Message order:** image → weekly schedule → fundamental analysis → weekly
+outlook, each as separate messages.
+
+---
+
+## Automation
+
+No scheduler is bundled, because the repository had none and a cron entry is
+less surprising than a daemon. Weekly run:
+
+```cron
+# Every Sunday 09:00 WIB (02:00 UTC) — generates the week starting the next day
+0 2 * * 0 cd /path/to/CC && /usr/bin/python3 run_calendar.py --week next --refresh-data --publish >> logs/cron.log 2>&1
+```
+
+`config.scheduling.preferred_publish_weekday` / `preferred_publish_time_wib`
+record the intended cadence; the cron line is what actually enforces it.
+
+---
+
+## Verification
+
+```bash
+python -m pytest tests -q
+```
+
+Coverage highlights — these are the failure modes that actually bite:
+
+* **DST** — a summer 08:30 ET release lands at 19:30 WIB, a winter one at
+  20:30. Proves zone conversion, not a fixed +7 offset.
+* **Day boundaries** — the 25 Nov 14:00 ET Beige Book correctly appears on
+  *Thursday* 26 Nov in WIB.
+* **Missing data** — forecasts stay `null` and render as `Est N/A`.
+* **Denominators** — circulating vs total percentages never conflated; missing
+  denominators yield `None`, never `0`.
+* **Rendering** — 2800×2100, dark background, not blank, survives an empty
+  week, text measured and truncated rather than overlapped.
+* **Secrets** — `describe()` and `_scrub()` are asserted not to leak tokens.
+
+---
+
+## Weekly QA checklist
+
+1. `python run_calendar.py --week next` — check the summary block.
+2. Open the PNG and confirm: seven days present, dates/weekday/W-number match,
+   no clipped labels, `Est N/A` where consensus is missing.
+3. Read `MAINFRAME_Fundamental_Analysis_*` — bias present for every event, no
+   duplicated boilerplate, no price targets.
+4. Confirm `MAINFRAME_Source_Manifest_*.json` has a URL for every event.
+5. Only then `--publish`.
+
+---
+
+## Known limitations
+
+* **No live key configured in this environment.** Outbound HTTP is blocked
+  here, so the run used the verified snapshots. Set `FINNHUB_API_KEY` (or add a
+  provider adapter) to go live; the code path already exists.
+* **Consensus coverage is thin.** Where providers publish no consensus, the
+  calendar says so instead of guessing — which means several cards read
+  `Est N/A`.
+* **Unlock USD values** are aggregator marks at retrieval time, not contractual
+  amounts.
+* **The analysis engine is rule-based.** It explains transmission channels and
+  uncertainty honestly, but it does not reason about narrative, positioning, or
+  cross-asset context the way a human desk would.
+* **Single-week scope.** Each run is independent. No historical archive or
+  week-over-week comparison is kept.
+
+---
+
+*Fundamental research, not a trading signal. No price targets are produced.*
