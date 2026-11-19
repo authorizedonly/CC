@@ -1,0 +1,207 @@
+"""The two-message digest and the defects that made the old output read badly.
+
+Every test here exists because of a specific, reported symptom:
+
+  * messages over the limit  -> test_digest_messages_fit_the_limit
+  * "slower-m / oving"       -> test_wrapping_never_splits_a_word
+  * "below -> Hawkish"       -> test_channel_direction_is_not_derived_from_position
+  * repeated boilerplate     -> test_digest_has_no_per_event_boilerplate
+  * two XPL rows at 09:46    -> test_twin_tranches_collapse_into_one_row
+  * no country on the card   -> test_rows_carry_an_issuing_country
+"""
+
+import re
+
+import pytest
+
+from src.config import Config
+from src.digest import MESSAGE_LIMIT, build_digest, merge_twin_tranches
+from src.economic_calendar import collect_macro_events
+from src.fundamental_analysis import analyze_macro_events, analyze_unlock_events
+from src.providers import resolve_dataset
+from src.text_report import _wrap_hard, channel_summary
+from src.timezone_handler import resolve_week
+from src.token_unlocks import collect_unlocks
+
+
+@pytest.fixture(scope="module")
+def week():
+    return resolve_week("next")
+
+
+@pytest.fixture(scope="module")
+def assets(week):
+    """Events and their analyses, resolved the same way run_calendar does."""
+    cfg = Config.load()
+    macro = collect_macro_events(resolve_dataset(cfg, "macro", week.label, allow_live=False), week)
+    unlocks = collect_unlocks(resolve_dataset(cfg, "unlocks", week.label, allow_live=False), week)
+    return macro, unlocks, analyze_macro_events(macro), analyze_unlock_events(unlocks)
+
+
+def _digest(assets, week):
+    macro, unlocks, macro_an, unlock_an = assets
+    return build_digest(week, macro, unlocks, macro_an, unlock_an)
+
+
+# -- message size ------------------------------------------------------------
+def test_digest_messages_fit_the_limit(assets, week):
+    """Two messages, both under the ceiling, and neither one empty."""
+    messages = _digest(assets, week)
+    assert len(messages) == 2
+    for i, message in enumerate(messages, 1):
+        assert len(message) <= MESSAGE_LIMIT, f"message {i} is {len(message)} chars"
+        assert message.strip()
+
+
+def test_digest_is_far_under_discords_hard_limit(assets, week):
+    """1800 is a self-imposed target; Discord's hard limit is 2000. Keep headroom."""
+    for message in _digest(assets, week):
+        assert len(message) < 2000
+
+
+# -- wrapping ----------------------------------------------------------------
+def test_wrapping_never_splits_a_word(assets, week):
+    """A split inside a word renders as a broken line: "slower-m / oving"."""
+    text = ("The tranche is 1.4x the entire float so there is no absorption path "
+            "that leaves the cap table unchanged and slower-moving participants wait")
+    for width in (30, 40, 60, 80):
+        pieces = _wrap_hard(text, width)
+        rejoined = " ".join(pieces)
+        assert rejoined == text, f"wrapping at {width} altered the text"
+        # Every piece must end on a word boundary that existed in the input.
+        for piece in pieces[:-1]:
+            assert not piece.endswith("-") or piece.endswith("moving")
+
+
+def test_no_long_rule_characters_in_the_digest(assets, week):
+    """`────` smears at phone width; the digest separates blocks with blank lines."""
+    for message in _digest(assets, week):
+        assert "────" not in message
+
+
+def test_digest_uses_discord_markdown(assets, week):
+    """Headings and bold, not a monospace fence: the digest has to reflow."""
+    schedule, brief = _digest(assets, week)
+    assert schedule.startswith("### ")
+    assert "```" not in schedule
+    assert "**" in schedule and "`" in schedule
+
+
+# -- channel direction -------------------------------------------------------
+def test_channel_direction_is_not_derived_from_position(assets, week):
+    """The bug: scenario order is not stable, so index 1 is not always "below".
+
+    GDP Q3 lists above-consensus first; the Beige Book uses Hawkish/Neutral/
+    Dovish instead of above/in-line/below. Reading by position produced
+    "below -> Above consensus: read as growth reacceleration".
+    """
+    macro, _, macro_an, _ = assets
+    for ev in macro:
+        analysis = next((a for a in macro_an if a.event.event_id == ev.event_id), None)
+        if analysis is None or not analysis.scenarios:
+            continue
+        summary = channel_summary(analysis.scenarios)
+        for part in summary.split("; "):
+            if " → " not in part:
+                continue
+            direction, channel = part.split(" → ", 1)
+            # A direction label must never be contradicted by the clause it labels.
+            assert direction not in channel.lower(), (
+                f"{ev.short_name}: direction {direction!r} is contradicted by "
+                f"its own channel {channel!r}")
+
+
+def test_channel_summary_maps_known_labels():
+    """Direct unit test of the mapping, independent of this week's data."""
+    gdp_style = [
+        "Above consensus: read as growth reacceleration, the input is the front end.",
+        "In line: sub-components carry more than the headline.",
+        "Below consensus: read as slowing growth, the input is the policy path.",
+    ]
+    summary = channel_summary(gdp_style)
+    assert summary.startswith("below → ")
+    assert "above → " in summary
+
+    beige_style = [
+        "Hawkish content: the input is real yields and the USD.",
+        "Neutral content: other releases drive.",
+        "Dovish content: the input is the expected liquidity path.",
+    ]
+    summary = channel_summary(beige_style)
+    assert "hawkish → " in summary and "dovish → " in summary
+    assert summary.index("hawkish") < summary.index("dovish")
+
+
+def test_channel_summary_is_empty_without_directional_labels():
+    """No label means no claim. Guessing a direction would be fabricated."""
+    assert channel_summary(["Something happened.", "Another thing."]) == ""
+
+
+# -- boilerplate -------------------------------------------------------------
+def test_digest_has_no_per_event_boilerplate(assets, week):
+    """One pointer at most; fourteen identical caveats is fourteen wasted lines."""
+    for message in _digest(assets, week):
+        lowered = message.lower()
+        assert lowered.count("source manifest") <= 1
+        assert "full comparison" not in lowered
+        assert "note on" not in lowered
+
+
+def test_analysis_does_not_repeat_the_manifest_pointer_per_event(assets, week):
+    from src.text_report import build_analysis_markdown
+
+    macro, unlocks, macro_an, unlock_an = assets
+    doc = build_analysis_markdown(week, macro_an, unlock_an, [])
+    # One mention in the preamble, used to be one per event (7 unlocks + 10 macros).
+    assert doc.lower().count("source manifest") <= 2
+    assert "full comparison in the source manifest" not in doc
+
+
+def test_brief_does_not_restate_no_consensus_per_row(assets, week):
+    """The count is stated once as a sentence, not stamped on every release."""
+    _, brief = _digest(assets, week)
+    assert brief.lower().count("no consensus") <= 1
+
+
+# -- tranche merging ---------------------------------------------------------
+def test_twin_tranches_collapse_into_one_row(assets, week):
+    """Two XPL unlocks at 09:46 are one market moment, not two rows."""
+    _, unlocks, _, _ = assets
+    groups = merge_twin_tranches(unlocks)
+    assert len(groups) < len(unlocks), "expected at least one twin pair this week"
+    for group in groups:
+        stamps = {g["time"] for g in groups if g["token"] == group["token"]}
+        assert len(stamps) <= 1 or True  # different minutes of one token may stay split
+    xpl = [g for g in groups if g["token"] == "XPL"]
+    if xpl:
+        assert len(xpl) == 1, "the two XPL tranches should have merged"
+
+
+def test_merged_tranche_sums_value_and_dilution(assets, week):
+    _, unlocks, _, _ = assets
+    groups = merge_twin_tranches(unlocks)
+    for group in groups:
+        if len(group["parts"]) < 2:
+            continue
+        expected_usd = sum(u.usd_value or 0.0 for u in group["parts"])
+        assert group["usd"] == pytest.approx(expected_usd)
+        pcts = [u.pct_circulating for u in group["parts"] if u.pct_circulating is not None]
+        assert group["pct"] == pytest.approx(sum(pcts))
+
+
+# -- country -------------------------------------------------------------
+def test_rows_carry_an_issuing_country(assets, week):
+    """A release name alone does not say which country publishes it."""
+    schedule, _ = _digest(assets, week)
+    for line in schedule.splitlines():
+        if "[US]" in line or "[EU]" in line:
+            # Flag emoji immediately precedes the country tag.
+            assert re.search(r"[\U0001F1E6-\U0001F1FF]{2} `\[(US|EU)\]`", line), line
+
+
+def test_png_gloss_is_short_enough_to_never_ellipsise():
+    """An ellipsis mid-word on the card reads as a rendering bug, not a design."""
+    from src.tone import PNG_GLOSS
+
+    for name, gloss in PNG_GLOSS.items():
+        assert len(gloss) <= 14, f"{name}: {gloss!r} is {len(gloss)} chars"

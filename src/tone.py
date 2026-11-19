@@ -282,6 +282,28 @@ SHORT_GLOSS: dict[str, str] = {
 }
 
 
+#: Deliberately terser than SHORT_GLOSS. The PNG row is one line inside a quarter
+#: of the canvas, so anything past ~14 characters is truncated to an ellipsis and
+#: an ellipsis mid-word ("aircraft…") reads as a bug. The text outputs keep the
+#: longer gloss, where horizontal space is not the constraint.
+PNG_GLOSS: dict[str, str] = {
+    "US Core PCE": "Fed target",
+    "US PCE": "headline",
+    "US GDP Q3": "2nd est",
+    "Jobless Claims": "weekly",
+    "Fed Beige Book": "survey",
+    "EA Composite PMI": "50 = expand",
+    "EA Mfg. PMI": "goods",
+    "CB Confidence": "expectations",
+    "Durable Goods": "aircraft",
+    "New Home Sales": "small sample",
+}
+
+
+def png_gloss(short_name: str) -> str:
+    return PNG_GLOSS.get(short_name, short_gloss(short_name))
+
+
 def short_label(short_name: str) -> str:
     return SHORT_LABEL.get(short_name, short_name)
 

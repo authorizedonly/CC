@@ -39,6 +39,7 @@ from src.source_validation import (
     validate_events,
     write_json,
 )
+from src.digest import build_digest
 from src.text_report import (
     build_analysis_markdown,
     build_schedule_ansi,
@@ -115,6 +116,10 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     schedule_ansi = build_schedule_ansi(week, assets["macro_events"], assets["unlock_events"])
     analysis_md = build_analysis_markdown(week, assets["macro_analyses"],
                                           assets["unlock_analyses"], assets["findings"])
+    # Two short messages for Discord: the schedule, then the brief. Built from the
+    # same events as the card above, so the two can never quote different numbers.
+    digest = build_digest(week, assets["macro_events"], assets["unlock_events"],
+                          assets["macro_analyses"], assets["unlock_analyses"])
     outlook_md = assets["outlook"].to_markdown(week_display(week))
 
     manifest = build_source_manifest(
@@ -138,6 +143,7 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     if dry_run:
         _log("dry-run: skipping file writes (rendering kept in memory is not supported by Pillow save)")
         return {"png": None, "schedule": schedule_md, "schedule_ansi": schedule_ansi,
+                "digest": digest,
                 "analysis": analysis_md, "outlook": outlook_md, "manifest": manifest,
                 "paths": {}}
 
@@ -152,6 +158,7 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
 
     return {
         "png": png_path, "schedule": schedule_md, "schedule_ansi": schedule_ansi,
+        "digest": digest,
         "analysis": analysis_md,
         "outlook": outlook_md, "manifest": manifest,
         "paths": {
@@ -307,7 +314,8 @@ def main(argv: list[str] | None = None) -> int:
         res = publisher.publish(outputs["paths"].get("png"),
                                 outputs["schedule"], outputs["analysis"], outputs["outlook"],
                                 enabled=enabled,
-                                schedule_ansi=outputs.get("schedule_ansi"))
+                                schedule_ansi=outputs.get("schedule_ansi"),
+                                digest=outputs.get("digest"))
         if not enabled:
             publish_result = {"status": "skipped",
                               "detail": "discord.auto_post is false in config/config.json"}
