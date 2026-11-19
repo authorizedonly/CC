@@ -268,11 +268,13 @@ def test_schedule_splits_on_day_boundaries_only():
         for msg in split_schedule_for_discord(card, limit):
             assert msg.count("```") % 2 == 0
             assert len(msg) <= limit
-    # At any realistic limit (Discord caps at 2000) every message repeats the
-    # header, so a chunk can be read on its own.
+    # The first message carries the title; the rest carry a one-line
+    # continuation marker instead of repeating the whole header.
     for limit in (400, 1900):
-        for msg in split_schedule_for_discord(card, limit):
-            assert "HDR ONE" in msg
+        msgs = split_schedule_for_discord(card, limit)
+        assert "HDR ONE" in msgs[0]
+        for msg in msgs[1:]:
+            assert "HDR ONE" in msg and "cont." in msg
 
 
 def test_publisher_never_sends_an_oversized_message(tmp_path, monkeypatch):

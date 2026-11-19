@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
+
 from datetime import date as date_cls
 from typing import Iterable, Sequence
 
 from .ansi import (
     BOLD, CATEGORY_COLOR, CATEGORY_LABEL, DIM, FAINT, RESET, TIER_COLOR,
-    UNLOCK_ACCENT, pad_right, paint, visible_len,
+    UNLOCK_ACCENT, pad_right, paint, strip_ansi, visible_len,
 )
 from .event_normalizer import MacroEvent, UnlockEvent
 from .fundamental_analysis import MacroAnalysis, UnlockAnalysis, WeeklyOutlook, CONF_LOW
@@ -284,6 +286,12 @@ def build_analysis_markdown(week: Week,
     if unlock_analyses:
         lines.append("## Token Unlocks")
         lines.append("")
+        # Stated once for the whole section. Repeating "this is not a BTC input"
+        # under every token said the same thing seven times and was the single
+        # biggest source of padding in the document.
+        lines.append("_Every unlock below changes only its own token's float; none is a "
+                     "BTC input, and none transmits to another cap table._")
+        lines.append("")
         for a in sorted(unlock_analyses, key=lambda x: -(x.unlock.pct_circulating or 0)):
             u = a.unlock
             lines.append(f"### {a.headline}")
@@ -302,9 +310,6 @@ def build_analysis_markdown(week: Week,
             lines.append("")
             from .tone import concise
             lines.append(concise(a.body, 2))
-            if a.scope:
-                lines.append("")
-                lines.append(f"**{a.scope}**")
             if u.provenance.discrepancy:
                 # The full comparison lives in the source manifest; repeating a
                 # paragraph here doubled the read time of the document.
@@ -337,7 +342,9 @@ def build_analysis_markdown(week: Week,
         members = grouped.get(cat)
         if not members or cat == "UNLOCK":
             continue
-        lines.append(f"### {CATEGORY_LABEL.get(cat, cat)} · {len(members)} release(s)")
+        n = len(members)
+        lines.append(f"### {CATEGORY_LABEL.get(cat, cat)} · {n} release"
+                     f"{'' if n == 1 else 's'}")
         lines.append("")
         for a in members:
             ev = a.event
@@ -345,12 +352,15 @@ def build_analysis_markdown(week: Week,
             # Two inline fact lines instead of four labelled ones: scan the header
             # once, then read prose. A label on every field was the monotony.
             when = day_heading(ev.date_wib) + ("" if not ev.time_known else f" {ev.time_wib} WIB")
-            unit = "" if ev.unit in ("", None) else f" {ev.unit}"
+            # The values already carry their own symbol ("3.1%", "200K"), so the
+            # separate unit field is not appended — doing so printed "3.1% %".
             prev = ev.previous if ev.previous else "N/A"
-            est = ev.forecast if ev.forecast else "not published"
+            if ev.forecast:
+                pair = f"`prev {prev}` → `est {ev.forecast}`"
+            else:
+                pair = f"`prev {prev}` → `no estimate published`"
             lines.append(f"`{when}` · {ev.country} · **{a.impact}** · {a.confidence}  ")
-            lines.append(f"`prev {prev}` → `est {est}`{unit}"
-                         f" · {ev.provenance.data_quality}  ")
+            lines.append(f"{pair} · {ev.provenance.data_quality}  ")
             lines.append("")
             gloss = meaning(ev.short_name)
             channel = a.body
@@ -363,11 +373,18 @@ def build_analysis_markdown(week: Week,
             if gloss:
                 lines.append("")
                 lines.append(f"> {gloss}")
-            if a.scenarios:
+            # The three scenarios are the same three every time (below / in line
+            # / above), differing only in which channel they name. Printing the
+            # boilerplate ten times was the main reason the document felt padded;
+            # the channel, which is the part that varies, is kept.
+            above = _scenario_channel(a.scenarios, 3)
+            below = _scenario_channel(a.scenarios, 1)
+            if above and below and above != below:
                 lines.append("")
-                lines.append("**Scenario framework**")
-                for i, sc in enumerate(a.scenarios, 1):
-                    lines.append(f"{i}. {sc}")
+                lines.append(f"**Channels:** below → {below}; above → {above}.")
+            elif above:
+                lines.append("")
+                lines.append(f"**Channel:** {above}.")
             if ev.provenance.discrepancy:
                 lines.append("")
                 lines.append(f"> Note on {ev.short_name}: see the source manifest.")
@@ -405,115 +422,178 @@ def discord_payload_size(text: str) -> int:
     return len(json.dumps({"content": text}, ensure_ascii=True).encode())
 
 
+#: A continuation line is the wrapped aside belonging to the row above it:
+#: `            (prev 91.7 · expectations half)`. A split between a row and its
+#: aside orphans a dangling parenthetical, so the two always travel together.
+_CONT = re.compile(r"^\s{6,}\(")
+
+
+def _atoms(lines: list[str]) -> list[list[str]]:
+    """Group lines so a row and its continuation aside are never separated."""
+    out: list[list[str]] = []
+    for line in lines:
+        # Test the visible text: in the coloured card every line is prefixed with
+        # an escape, so matching the raw string would never see the indentation.
+        if out and _CONT.match(strip_ansi(line)):
+            out[-1].append(line)
+        else:
+            out.append([line])
+    return out
+
+
+def _scenario_channel(scenarios: Sequence[str], which: int) -> str:
+    """Pull the mechanism out of a scenario sentence.
+
+    A scenario reads "Below consensus: the expected policy path moves lower; the
+    input is front-end yields." — the clause after the last semicolon is the
+    channel, and it is the only part that differs between events.
+    """
+    if not scenarios or which > len(scenarios):
+        return ""
+    text = scenarios[which - 1]
+    tail = text.split(";")[-1].strip()
+    tail = re.sub(r"^the input is\s+", "", tail, flags=re.I)
+    return tail.rstrip(".").strip()
+
+
+def _append_block(body: list[str], block: list[str]) -> list[str]:
+    """Concatenate two blocks with exactly one blank line between them.
+
+    The card already carries a trailing blank line inside each block; adding a
+    separator on top of that produced a double gap before every `[GROUP]`.
+    """
+    block = [l for l in block]
+    while block and not block[0].strip():
+        block.pop(0)
+    while block and not block[-1].strip():
+        block.pop()
+    if not block:
+        return body
+    if not body:
+        return block
+    return body + [""] + block
+
+
+def _category_blocks(lines: list[str]) -> list[list[str]]:
+    """Split a day body at `[CATEGORY]` headers, keeping each block whole."""
+    blocks: list[list[str]] = []
+    for atom in _atoms(lines):
+        if strip_ansi(atom[0]).strip().startswith("[") or not blocks:
+            blocks.append(list(atom))
+        else:
+            blocks[-1].extend(atom)
+    return [b for b in blocks if b]
+
+
 def split_schedule_for_discord(markdown: str, limit: int = DISCORD_SAFE_LIMIT,
                                fence_lang: str = "") -> list[str]:
-    """Split the schedule card into per-day fenced messages that stay aligned.
+    """Split the schedule card into fenced messages that keep the columns intact.
 
-    Splitting a monospace table anywhere except on a day boundary breaks the
-    columns, so days are packed greedily into messages that each carry their own
-    fence and a repeated header.
+    Two rules decide where a message may break, and both exist to stop the card
+    from looking broken:
+
+    * **Only between days, or between category blocks.** A monospace table cut
+      anywhere else shears the alignment.
+    * **Never between a row and its continuation aside.** `CB Conf : $…` followed
+      by an aside on the next line is one item; sending the aside as its own
+      message leaves a dangling parenthetical.
+
+    Only the first message carries the full header — repeating three lines on
+    every chunk cost bytes and made a five-message card read as five restarts.
     """
     lines = markdown.rstrip("\n").splitlines()
     if not lines:
         return []
 
     # Structure is detected on the *plain* text: with colour on, every line also
-    # carries ANSI escapes, which would make a rule line look like a data line.
-    from .ansi import strip_ansi
-
+    # carries ANSI escapes, so the raw string never matches a rule or a header.
     plain = [strip_ansi(l) for l in lines]
-    rule_idx = {i for i in range(len(lines) - 1) if set(plain[i + 1].strip()) == {"─"}}
-    day_starts = sorted(rule_idx)
-    if not day_starts:
-        # No day boundaries (unexpected shape): fall back to fence-aware chunking
-        # so every message still fits inside Discord's hard cap.
+    rule_idx = [i for i in range(len(lines) - 1) if set(plain[i + 1].strip()) == {"─"}]
+    if not rule_idx:
         return chunk_for_discord(markdown.rstrip("\n"), limit)
 
-    header = lines[:day_starts[0]]
-    groups: list[list[str]] = []
-    for n, start in enumerate(day_starts):
-        stop = day_starts[n + 1] if n + 1 < len(day_starts) else len(lines)
-        group = lines[start:stop]
-        while group and not group[-1].strip():
-            group.pop()
-        if group:
-            groups.append(group)
-
-    # Discord's ceiling is on the *serialised* payload: newlines and quotes are
-    # escaped, which can add ~1 char per line. Reserve for that plus the fence.
-    cap = limit - 128
-
+    header = lines[:rule_idx[0]]
     fence_open = "```" + fence_lang
+    continuation = strip_ansi(header[0]).strip() + "  ·  cont."
+    # Discord's ceiling applies to the serialised payload; reserve for the fence,
+    # the escaped newlines and the header. Margins are cheap, rejections are not.
+    cap = max(limit - 160, 64)
 
-    def wrap(chunk_lines: list[str]) -> str:
-        head = "\n".join(header).rstrip()
-        return f"{fence_open}\n{head}\n\n" + "\n".join(chunk_lines).rstrip() + "\n```"
+    def wrap(body: list[str], first: bool) -> str:
+        head = "\n".join(header).rstrip() if first else continuation
+        return f"{fence_open}\n{head}\n\n" + "\n".join(body).rstrip() + "\n```"
 
-    def fits(chunk_lines: list[str]) -> bool:
-        return discord_payload_size(wrap(chunk_lines)) <= cap
+    def size(body: list[str], first: bool) -> int:
+        return discord_payload_size(wrap(body, first))
 
-    def emit(chunk_lines: list[str]) -> None:
-        """Wrap one day group; a day too large for one message is re-chunked."""
-        msg = wrap(chunk_lines)
-        if fits(chunk_lines):
-            messages.append(msg)
-            return
-        # A single day exceeds the cap on its own: split its body lines, keeping
-        # the header and a balanced fence on every piece.
-        head = ["\n".join(header).rstrip(), ""]
-        piece: list[str] = []
-        for line in chunk_lines:
-            trial = piece + [line]
-            if piece and discord_payload_size(wrap(piece)) > cap:
-                messages.append(wrap(piece))
-                piece = [line]
-            else:
-                piece = trial
-        if piece:
-            messages.append(wrap(piece))
+    # One day = its heading + rule + its category blocks. Blocks start at a
+    # `[GROUP]` line, so a break there never separates a block from its rows.
+    days: list[list[list[str]]] = []
+    for n, start in enumerate(rule_idx):
+        stop = rule_idx[n + 1] if n + 1 < len(rule_idx) else len(lines)
+        day = lines[start:stop]
+        while day and not day[-1].strip():
+            day.pop()
+        if day:
+            days.append(_category_blocks(day))
 
     messages: list[str] = []
-    pending: list[str] = []
-    for group in groups:
-        trial = pending + ([""] if pending else []) + group
-        if pending and not fits(trial):
-            emit(pending)
-            pending = list(group)
-        else:
-            pending = trial
-    if pending:
-        emit(pending)
-    # Hard guarantee: Discord rejects anything over the cap. A line longer than a
-    # whole message is the only remaining overflow case, so split that line.
+    body: list[str] = []
+
+    def flush() -> None:
+        nonlocal body
+        if body:
+            messages.append(wrap(body, not messages))
+            body = []
+
+    for day in days:
+        blocks = day
+        # Try to keep the whole day together first: a day split mid-way costs the
+        # reader a message boundary for no reason.
+        joined: list[str] = []
+        for block in blocks:
+            joined = _append_block(joined, block)
+        trial = body + ([""] if body else []) + joined
+        if size(trial, not messages) <= cap:
+            body = trial
+            continue
+        # The day does not fit here. Add its blocks one at a time, flushing
+        # between them if needed, so breaks land on block boundaries only.
+        for block in blocks:
+            trial = _append_block(body, block)
+            if body and size(trial, not messages) > cap:
+                flush()
+                trial = _append_block([], block)
+            body = trial
+    flush()
+
+    # Hard guarantee: nothing goes over the cap. A single line longer than a
+    # whole message is the only case left, and it has no alignment to preserve.
     out: list[str] = []
     for msg in messages:
-        if discord_payload_size(msg) <= cap:
+        if discord_payload_size(msg) <= limit - 128:
             out.append(msg)
             continue
-        inner = msg.strip()
-        if inner.startswith(fence_open):
-            inner = inner[len(fence_open):]
-        elif inner.startswith("```"):
-            inner = inner[3:]
-        if inner.endswith("```"):
-            inner = inner[:-3]
-        width = max(16, (cap // 7) - 8)
-        lines: list[str] = []
-        for line in inner.strip("\n").splitlines():
-            if len(line) <= width:
-                lines.append(line)
-            else:
-                lines.extend(line[i:i + width] for i in range(0, len(line), width))
+        inner = msg.split("\n", 1)[1] if "\n" in msg else msg
+        inner = inner[:-3] if inner.endswith("```") else inner
+        head = f"{fence_open}\n{continuation}\n\n"
+        close = "\n```"
+        avail = limit - discord_payload_size(head + close) - 4
         piece: list[str] = []
-        for line in lines:
-            trial = piece + [line]
-            if piece and discord_payload_size(fence_open + "\n" + "\n".join(trial) + "\n```") > cap:
-                out.append(fence_open + "\n" + "\n".join(piece) + "\n```")
-                piece = [line]
-            else:
-                piece = trial
+        for line in inner.rstrip("\n").splitlines():
+            # A line wider than an entire message is the last resort; there is no
+            # alignment left to protect. Colour is never split, because half an
+            # escape prints as literal text.
+            chunks = [line] if len(line) <= avail else _wrap_hard(line, max(16, avail))
+            for chunk in chunks:
+                trial = piece + [chunk]
+                if piece and discord_payload_size(head + "\n".join(trial) + close) > limit:
+                    out.append(head + "\n".join(piece) + close)
+                    piece = [chunk]
+                else:
+                    piece = trial
         if piece:
-            out.append(fence_open + "\n" + "\n".join(piece) + "\n```")
+            out.append(head + "\n".join(piece) + close)
     return out
 
 
