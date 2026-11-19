@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""MAINFRAME Crypto Calendar — command line entry point.
+
+Usage:
+    python run_calendar.py --week next
+    python run_calendar.py --week 2026-11-23
+    python run_calendar.py --dry-run
+    python run_calendar.py --refresh-data
+    python run_calendar.py --preview
+    python run_calendar.py --publish
+
+Exit codes: 0 = success, 1 = validation error, 2 = publish failure.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from src.calendar_renderer import render_week
+from src.config import Config
+from src.discord_publisher import DiscordPublisher
+from src.economic_calendar import collect_macro_events, group_by_day as macro_by_day
+from src.event_normalizer import MacroEvent, UnlockEvent
+from src.fundamental_analysis import (
+    analyze_macro_event,
+    analyze_unlock_event,
+    build_weekly_outlook,
+)
+from src.providers import provider_status_report, resolve_dataset
+from src.source_validation import (
+    build_source_manifest,
+    validate_events,
+    write_json,
+)
+from src.text_report import (
+    build_analysis_markdown,
+    build_schedule_markdown,
+    week_display,
+)
+from src.timezone_handler import now_wib, resolve_week, wib_iso
+from src.token_unlocks import collect_unlocks, group_by_day as unlock_by_day
+
+
+def _log(msg: str) -> None:
+    print(f"[mainframe] {msg}")
+
+
+def _fail(msg: str, code: int = 1) -> None:
+    print(f"[mainframe] ERROR: {msg}", file=sys.stderr)
+    raise SystemExit(code)
+
+
+def build_assets_for_week(cfg: Config, week, refresh: bool = False) -> dict:
+    """Resolve, normalize, validate and analyse one week. Pure-ish; no I/O beyond cache."""
+    macro_res = resolve_dataset(cfg, "macro", week.label, allow_live=not refresh)
+    unlock_res = resolve_dataset(cfg, "unlocks", week.label, allow_live=not refresh)
+
+    macro_events: list[MacroEvent] = collect_macro_events(macro_res, week)
+    unlock_events: list[UnlockEvent] = collect_unlocks(unlock_res, week)
+
+    findings = validate_events(macro_events, unlock_events)
+
+    macro_analyses = [analyze_macro_event(e) for e in macro_events]
+    unlock_analyses = [analyze_unlock_event(u) for u in unlock_events]
+    outlook = build_weekly_outlook(week, macro_analyses, unlock_analyses,
+                                   macro_events, unlock_events)
+
+    return {
+        "macro_events": macro_events,
+        "unlock_events": unlock_events,
+        "macro_analyses": macro_analyses,
+        "unlock_analyses": unlock_analyses,
+        "outlook": outlook,
+        "findings": findings,
+        "origins": {"macro": macro_res.origin + (" | " + macro_res.note if macro_res.note else ""),
+                    "unlocks": unlock_res.origin + (" | " + unlock_res.note if unlock_res.note else "")},
+    }
+
+
+def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dict:
+    """Write PNG, markdown trio, manifest, and the normalized JSON snapshot."""
+    stem = f"MAINFRAME_Crypto_Calendar_{week.label}"
+    out_dirs = {k: cfg.path_for("outputs") / k for k in
+                ("calendar_png", "text_schedule", "fundamental_analysis", "weekly_outlook")}
+    if not dry_run:
+        for d in out_dirs.values():
+            d.mkdir(parents=True, exist_ok=True)
+
+    png_path = out_dirs["calendar_png"] / f"{stem}.png"
+    schedule_path = out_dirs["text_schedule"] / f"{stem}.md"
+    analysis_path = out_dirs["fundamental_analysis"] / f"MAINFRAME_Fundamental_Analysis_{week.label}.md"
+    outlook_path = out_dirs["weekly_outlook"] / f"MAINFRAME_Weekly_Outlook_{week.label}.md"
+    manifest_path = cfg.path_for("data") / "source_manifest" / f"MAINFRAME_Source_Manifest_{week.label}.json"
+    normalized_path = cfg.path_for("data") / "normalized" / f"normalized_events_{week.label}.json"
+
+    schedule_md = build_schedule_markdown(week, assets["macro_events"], assets["unlock_events"])
+    analysis_md = build_analysis_markdown(week, assets["macro_analyses"],
+                                          assets["unlock_analyses"], assets["findings"])
+    outlook_md = assets["outlook"].to_markdown(week_display(week))
+
+    manifest = build_source_manifest(
+        assets["macro_events"], assets["unlock_events"], week.label,
+        snapshot_notes={"origins": assets["origins"]},
+    )
+    normalized = {
+        "week": week.label,
+        "week_display": week.display_title,
+        "generated_at_wib": wib_iso(now_wib()),
+        "macro_events": [e.to_dict() for e in assets["macro_events"]],
+        "unlock_events": [u.to_dict() for u in assets["unlock_events"]],
+        "macro_analysis": [a.to_dict() for a in assets["macro_analyses"]],
+        "unlock_analysis": [a.to_dict() for a in assets["unlock_analyses"]],
+        "outlook": assets["outlook"].__dict__,
+        "validation_findings": assets["findings"],
+    }
+
+    generated_note = f"Generated {now_wib():%d %b %Y %H:%M} WIB"
+
+    if dry_run:
+        _log("dry-run: skipping file writes (rendering kept in memory is not supported by Pillow save)")
+        return {"png": None, "schedule": schedule_md, "analysis": analysis_md,
+                "outlook": outlook_md, "manifest": manifest, "paths": {}}
+
+    render_week(week, assets["macro_events"], assets["unlock_events"], png_path,
+                cfg=cfg, generated_note=generated_note, outlook=assets["outlook"])
+
+    schedule_path.write_text(schedule_md, encoding="utf-8")
+    analysis_path.write_text(analysis_md, encoding="utf-8")
+    outlook_path.write_text(outlook_md, encoding="utf-8")
+    write_json(manifest_path, manifest)
+    write_json(normalized_path, normalized)
+
+    return {
+        "png": png_path, "schedule": schedule_md, "analysis": analysis_md,
+        "outlook": outlook_md, "manifest": manifest,
+        "paths": {
+            "png": png_path, "schedule": schedule_path, "analysis": analysis_path,
+            "outlook": outlook_path, "manifest": manifest_path, "normalized": normalized_path,
+        },
+    }
+
+
+def completion_report(cfg: Config, week, assets: dict, outputs: dict,
+                      publish_result, discord_status: dict) -> str:
+    macro_events = assets["macro_events"]
+    unlock_events = assets["unlock_events"]
+    missing = sum(1 for e in macro_events if not e.forecast)
+    quality_counts: dict[str, int] = {}
+    for e in macro_events:
+        quality_counts[e.provenance.data_quality] = quality_counts.get(e.provenance.data_quality, 0) + 1
+    for u in unlock_events:
+        quality_counts[u.provenance.data_quality] = quality_counts.get(u.provenance.data_quality, 0) + 1
+
+    lines = [
+        "=" * 68,
+        "MAINFRAME CRYPTO CALENDAR — COMPLETION SUMMARY",
+        "=" * 68,
+        f"Reporting period    : {week.monday:%Y-%m-%d} .. {week.sunday:%Y-%m-%d} "
+        f"({week.display_title}, {week_display(week)})",
+        f"Timezone            : Asia/Jakarta (WIB, UTC+7)",
+        f"Macro events        : {len(macro_events)} "
+        f"(HIGH {sum(1 for e in macro_events if e.importance == 'HIGH')}, "
+        f"MEDIUM {sum(1 for e in macro_events if e.importance == 'MEDIUM')}, "
+        f"LOW {sum(1 for e in macro_events if e.importance == 'LOW')})",
+        f"Token unlock events : {len(unlock_events)}",
+        f"Distinct sources    : {outputs['manifest']['source_count']}",
+        f"Events missing Est. : {missing} (rendered as 'Est. N/A', never estimated)",
+        f"Data quality        : {', '.join(f'{k}={v}' for k, v in sorted(quality_counts.items()))}",
+        f"Data origins        : macro={assets['origins']['macro']}",
+        f"                      unlocks={assets['origins']['unlocks']}",
+        "",
+        "Files generated:",
+    ]
+    for key, path in outputs["paths"].items():
+        lines.append(f"  - {path}")
+
+    lines += [
+        "",
+        f"Discord publishing  : {publish_result['status']}",
+        f"Discord transport   : {discord_status['transport']} "
+        f"(bot_token={discord_status['bot_token_configured']}, "
+        f"channel_id={discord_status['channel_id_configured']}, "
+        f"webhook={discord_status['webhook_configured']})",
+    ]
+    if publish_result.get("detail"):
+        lines.append(f"                      {publish_result['detail']}")
+
+    findings = assets["findings"]
+    lines.append("")
+    if findings:
+        lines.append("Validation findings:")
+        for f in findings:
+            lines.append(f"  - [{f['severity'].upper()}] {f['message']}")
+    else:
+        lines.append("Validation findings : none (all events structurally valid)")
+
+    lines += [
+        "",
+        "Known limitations:",
+        "  - Macro consensus values come from the provider cited in the manifest; where no",
+        "    consensus was published the field is null and displayed as 'Est. N/A'.",
+        "  - In this environment no live economic-calendar API key was configured, so the",
+        "    data layer used the verified snapshot bundled under data/verified/ (labelled",
+        "    as 'snapshot' in the manifest, never presented as a live fetch).",
+        "  - Token-unlock USD values are aggregator marks at retrieval time, not contractual.",
+        "  - The fundamental analysis engine is deterministic and rule-based by design;",
+        "    it explains transmission channels and does not output price predictions.",
+        "=" * 68,
+    ]
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="MAINFRAME weekly crypto calendar generator",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=__doc__)
+    parser.add_argument("--week", default="next",
+                        help="'next' (default), 'current', or YYYY-MM-DD (any day in the target week)")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="validate and analyse without writing files")
+    parser.add_argument("--refresh-data", action="store_true",
+                        help="force a live re-fetch instead of using the local cache")
+    parser.add_argument("--preview", action="store_true",
+                        help="print the text schedule and analysis to stdout after generating")
+    parser.add_argument("--publish", action="store_true",
+                        help="send image + messages to Discord (requires auto_post=true and credentials)")
+    parser.add_argument("--config", default=None, help="path to an alternative config.json")
+    parser.add_argument("--status", action="store_true",
+                        help="print provider/discord configuration status and exit")
+    parser.add_argument("--quiet", action="store_true", help="suppress the summary block")
+    args = parser.parse_args(argv)
+
+    try:
+        cfg = Config.load(args.config)
+    except Exception as exc:  # noqa: BLE001
+        _fail(f"Could not load config: {exc}")
+
+    publisher = DiscordPublisher(cfg)
+
+    if args.status:
+        print(json.dumps({
+            "providers": provider_status_report(cfg),
+            "discord": publisher.describe(),
+            "discord_transport": publisher.transport(),
+            "auto_post": cfg.get("discord.auto_post", False),
+        }, indent=2))
+        return 0
+
+    try:
+        week = resolve_week(args.week)
+    except ValueError as exc:
+        _fail(str(exc))
+
+    _log(f"reporting week {week.label} ({week.display_title})")
+
+    try:
+        assets = build_assets_for_week(cfg, week, refresh=args.refresh_data)
+    except Exception as exc:  # noqa: BLE001
+        if args.verbose if hasattr(args, "verbose") else False:
+            traceback.print_exc()
+        _fail(f"data collection failed: {exc}")
+
+    hard_errors = [f for f in assets["findings"] if f["severity"] == "error"]
+    if hard_errors:
+        for f in hard_errors:
+            _log(f"validation error: {f['message']}")
+
+    outputs = write_outputs(cfg, week, assets, dry_run=args.dry_run)
+
+    publish_result = {"status": "not attempted", "detail": None}
+    if args.publish:
+        enabled = bool(cfg.get("discord.auto_post", False))
+        res = publisher.publish(outputs["paths"].get("png"),
+                                outputs["schedule"], outputs["analysis"], outputs["outlook"],
+                                enabled=enabled)
+        if not enabled:
+            publish_result = {"status": "skipped",
+                              "detail": "discord.auto_post is false in config/config.json"}
+        elif res.ok:
+            publish_result = {"status": "published",
+                              "detail": f"{res.messages_sent} message(s), image={res.image_uploaded}"}
+        else:
+            publish_result = {"status": "failed",
+                              "detail": "; ".join(res.errors) or (res.skipped_reason or "unknown")}
+    else:
+        publish_result = {"status": "disabled (local only)",
+                          "detail": "run again with --publish to send to Discord"}
+
+    if not args.quiet and not args.dry_run:
+        print(completion_report(cfg, week, assets, outputs, publish_result,
+                                publisher.describe()))
+
+    if args.preview or args.dry_run:
+        print()
+        print(outputs["schedule"])
+        print(outputs["analysis"])
+        print(outputs["outlook"])
+
+    if hard_errors:
+        return 1
+    if publish_result["status"] == "failed":
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

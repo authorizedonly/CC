@@ -1,0 +1,6 @@
+# MAINFRAME Crypto Calendar — runtime dependencies
+# Deliberately minimal. Everything else is Python standard library.
+Pillow>=10.0.0
+
+# Optional, development only:
+# pytest>=7.0.0
