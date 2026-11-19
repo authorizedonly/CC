@@ -1,4 +1,5 @@
 # MAINFRAME Crypto Calendar — runtime dependencies
+# Fonts ship in assets/fonts (Inter, OFL-1.1). No font download at runtime.
 # Deliberately minimal. Everything else is Python standard library.
 Pillow>=10.0.0
 
