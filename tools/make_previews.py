@@ -8,14 +8,15 @@
 Everything lands in `outputs/preview/`:
 
     discord_digest_<week>_1.png        Discord calendar message
+    discord_digest_<week>_2.png        optional weekly notes
     discord_preview_schedule_<week>.png the full ANSI card, page n of N
     discord_preview_analysis_<week>.png the analysis document, page n of N
     discord_preview_outlook_<week>.png  the outlook, page n of N
     MAINFRAME_*.png                     the real uploadable card
     PREVIEW.md                          an index with sizes and checks
 
-The calendar and analysis previews use the publisher’s payload strings.
-The full schedule card is retained as a local report preview, not posted.
+Calendar and notes previews use the publisher’s payload strings; the generated
+calendar PNG is uploaded last. Full schedule, analysis and outlook are local-only.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ def main() -> int:
 
     import run_calendar
     from src.config import Config
-    from src.digest import MESSAGE_LIMIT, build_digest
+    from src.digest import build_digest
     from src.text_report import (chunk_analysis_for_discord, discord_payload_size,
                                  split_schedule_for_discord)
     from src.timezone_handler import resolve_week
@@ -63,15 +64,17 @@ def main() -> int:
     made: list[Path] = []
     checks: list[tuple[str, str]] = []
 
-    # 1 — only the calendar digest is sent to Discord.
-    for i, msg in enumerate(digest[:1], 1):
-        pages = render([msg], "MAINFRAME · CALENDAR",
+    # Calendar and optional notes, chunked exactly as the publisher sends them.
+    limit = int(cfg.get("discord.max_message_chars", 1900))
+    for i, msg in enumerate(digest, 1):
+        chunks = chunk_analysis_for_discord(msg, limit)
+        largest = max((discord_payload_size(chunk) for chunk in chunks), default=0)
+        pages = render(chunks, "DISCORD PREVIEW · " + ("CALENDAR" if i == 1 else "WEEKLY NOTES"),
                        out_dir / f"discord_digest_{stamp}_{i}.png",
-                       f"{len(msg)} characters · limit {MESSAGE_LIMIT}")
+                       f"{len(chunks)} message(s) · largest {largest} bytes · limit {limit}")
         made += pages
-        ok = len(msg) <= MESSAGE_LIMIT
-        checks.append((f"digest {i}", f"{len(msg)} chars · "
-                                      f"{'under' if ok else 'OVER'} limit {MESSAGE_LIMIT}"))
+        checks.append((f"digest {i}", f"{len(msg)} chars · {len(chunks)} message(s) · "
+                                      f"{'under' if largest <= limit else 'OVER'} limit {limit}"))
 
     # 2 — the full card is a local report, no longer posted to Discord.
     ansi = outputs["schedule_ansi"]
@@ -86,7 +89,7 @@ def main() -> int:
     # The same payload on the light theme. A colour that fails there fails for
     # every reader on a light client, and no assertion in the test suite would
     # notice, because the payload is byte-identical either way.
-    made += render_light(digest[:1], "MAINFRAME · LIGHT THEME CHECK",
+    made += render_light(chunk_analysis_for_discord(digest[0], limit), "MAINFRAME · LIGHT THEME CHECK",
                          out_dir / f"discord_light_check_{stamp}.png",
                          "the same payload, drawn on Discord's light theme")
 
@@ -94,11 +97,11 @@ def main() -> int:
         made += render(chunk_analysis_for_discord(outputs["analysis"], 1900),
                        "DISCORD PREVIEW · ANALYSIS",
                        out_dir / f"discord_preview_analysis_{stamp}.png",
-                       f"{week.week_profile_label} · as posted to Discord")
+                       f"{week.week_profile_label} · local report only")
         outlook_chunks = chunk_analysis_for_discord(outputs["outlook"], 1900)
         made += render(outlook_chunks, "DISCORD PREVIEW · OUTLOOK",
                        out_dir / f"discord_preview_outlook_{stamp}.png",
-                       f"{week.week_profile_label} · as posted to Discord", max_lines=100)
+                       f"{week.week_profile_label} · local report only", max_lines=100)
         worst_outlook = max((discord_payload_size(c) for c in outlook_chunks), default=0)
         checks.append(("outlook", f"{len(outlook_chunks)} messages · largest "
                                   f"{worst_outlook} bytes · {'OK' if worst_outlook <= 1900 else 'OVER'}"))
@@ -107,8 +110,9 @@ def main() -> int:
     index = [
         f"# Preview set — {week.label}",
         "",
-        "Calendar, analysis and outlook previews use Discord payloads. The full schedule "
-        "card is a local report preview and is not posted.",
+        "Calendar and notes previews use Discord payloads. The generated calendar PNG "
+        "is uploaded last without a caption. Analysis, outlook and the full schedule "
+        "card are local report previews and are not posted.",
         "",
         "## Sizes",
         "",

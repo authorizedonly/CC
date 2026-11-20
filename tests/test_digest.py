@@ -171,9 +171,7 @@ def test_schedule_names_the_month_and_the_week_of_that_month(assets, week):
     schedule, brief = _digest(assets, week)
     assert "November: WEEK #4 CRYPTO CALENDAR" in schedule
     assert "W48" not in schedule and "W48" not in brief
-    # The brief repeats the label because the two messages are read apart, in a
-    # channel where the previous message may be scrolled far away.
-    assert "WEEK 4" in brief
+    assert brief.startswith("**WEEKLY NOTES**")
 
 
 def test_schedule_rows_are_plain_bullets(assets, week):
@@ -358,3 +356,83 @@ def test_preview_does_not_create_blank_last_page(tmp_path, monkeypatch):
                         [visible] * preview.MAX_LINES_PER_IMAGE + [([], 0)])
     paths = preview.render(['payload'], 'Preview', tmp_path / 'preview.png', 'test')
     assert paths == [tmp_path / 'preview.png']
+
+
+def test_notes_match_known_week_without_repeating_calendar_numbers(assets):
+    from src.digest import build_weekly_notes
+    macro, unlocks, _, _ = assets
+    notes = build_weekly_notes(macro, unlocks)
+    assert notes.startswith("**WEEKLY NOTES**\n")
+    assert "8 of 10 releases have no published estimate" in notes
+    assert "previous reading is a reference, not a forecast" in notes
+    assert "**MON:**" in notes and "denominator needs verification" in notes
+    assert "unlock does not mean recipients will sell" in notes
+    assert "144.65%" not in notes and "$236.82M" not in notes
+    assert "**HUMA:**" not in notes
+
+
+def test_no_notes_when_no_context_is_needed(assets, week):
+    import copy
+    from src.digest import build_weekly_notes
+
+    macro, unlocks, _, _ = assets
+    measured = [copy.deepcopy(e) for e in macro[:3]]
+    for e in measured:
+        e.forecast = "1"
+    safe = [copy.deepcopy(unlocks[0])]
+    safe[0].pct_circulating = 100.0
+    assert build_weekly_notes(measured, safe) == ""
+    assert build_weekly_notes([], []) == ""
+    assert len(build_digest(week, measured, safe, [], [])) == 1
+
+
+def test_notes_distinguish_qualitative_releases_and_missing_prior(assets):
+    import copy
+    from src.digest import build_weekly_notes
+
+    macro = [copy.deepcopy(e) for e in assets[0][:3]]
+    for event in macro:
+        event.forecast = None
+        event.previous = None
+    assert build_weekly_notes(macro, []) == ""
+    macro[0].previous = "2.1"
+    assert "3 of 3 releases have no published estimate" in build_weekly_notes(macro, [])
+    macro[1].forecast = "2.0"
+    macro[2].forecast = "2.0"
+    assert build_weekly_notes(macro, []) == ""
+
+
+def test_notes_group_only_same_day_tranches_and_do_not_invent_pct(assets):
+    import copy
+    from src.digest import build_weekly_notes
+
+    token = copy.deepcopy(assets[1][0])
+    token.token_symbol = "TEST"
+    token.pct_circulating = 60.0
+    second = copy.deepcopy(token)
+    assert "**TEST:**" in build_weekly_notes([], [token, second])
+    second.unlock_date_wib = "2099-01-01"
+    assert build_weekly_notes([], [token, second]) == ""
+    token.pct_circulating = None
+    second.pct_circulating = None
+    assert build_weekly_notes([], [token, second]) == ""
+
+
+def test_large_calendar_keeps_every_event(assets, week):
+    import copy
+    from src.digest import build_schedule_message
+    from src.text_report import chunk_analysis_for_discord, discord_payload_size
+
+    template = assets[0][0]
+    events = []
+    for i in range(60):
+        event = copy.deepcopy(template)
+        event.short_name = f"US unique release {i:02d}"
+        events.append(event)
+    schedule = build_schedule_message(week, events, [])
+    assert len(schedule) > 1800
+    chunks = chunk_analysis_for_discord(schedule, 1900)
+    assert len(chunks) > 1
+    assert all(discord_payload_size(chunk) <= 1900 for chunk in chunks)
+    for event in events:
+        assert sum(event.short_name in chunk for chunk in chunks) == 1

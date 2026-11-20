@@ -1,36 +1,8 @@
-"""Two-message Discord digest: one schedule, one brief.
+"""Discord calendar and optional, evidence-based weekly notes.
 
-Why this exists next to the full card
--------------------------------------
-The full card is the record: every event, every channel, every caveat, split
-across as many messages as it needs. That is the right shape for an archive and
-the wrong shape for a phone.
-
-This module produces the short form — exactly two messages, both comfortably
-under Discord's per-message limit, built from the same normalised events so the
-two can never disagree about a number:
-
-  message 1  the week as one flat list — ``• 23 Nov — EA Composite PMI 15:00
-             est 51.5 · prev 51.7`` — with tranches that fire on the same
-             minute merged into one line
-  message 2  four bullets of interpretation, no per-event boilerplate
-
-Design rules, all of them learned from what actually rendered badly:
-
-* **No manual wrapping.** Discord wraps to the viewport, and it does so at word
-  boundaries. Breaking a line at a fixed character count cut words in half
-  ("slower-m / oving") on one screen and left ragged gaps on another.
-* **No long rules.** `────` renders as a smear at phone width and as a hairline
-  at desktop width; a blank line separates better than a line does.
-* **No repeated boilerplate.** "see the source manifest" belongs once, if at
-  all. Fourteen identical caveats is fourteen lines of noise.
-* **Markdown, not monospace.** The card is a table and needs a monospace fence;
-  this is prose and bullets, so it uses Discord's own heading/bold/code styles
-  and reflows properly.
-
-The direction logic lives in `channel_summary()` in `text_report`, which reads
-each scenario's own label rather than its position — scenario order is not
-stable across events.
+The calendar is grouped by day; notes appear only when missing forecasts or an
+unlock above the reported float warrant extra context. Detailed reports remain
+local. Message splitting happens at delivery, without dropping events.
 """
 
 from __future__ import annotations
@@ -39,54 +11,11 @@ from typing import Iterable, Optional, Sequence
 
 from .event_normalizer import MacroEvent, UnlockEvent
 from .fundamental_analysis import MacroAnalysis, UnlockAnalysis
-from .text_report import channel_summary
 from .timezone_handler import Week
 
-#: Flag per country code. Emoji, not an image, because Discord renders emoji in
-#: every client and a flag image would have to be uploaded or linked per message.
-FLAG = {
-    "US": "🇺🇸",
-    "EU": "🇪🇺",
-    "UK": "🇬🇧",
-    "JP": "🇯🇵",
-    "CN": "🇨🇳",
-    "ID": "🇮🇩",
-    "CA": "🇨🇦",
-    "AU": "🇦🇺",
-    "CH": "🇨🇭",
-    "DE": "🇩🇪",
-    "FR": "🇫🇷",
-}
-
-#: Discord's hard limit is 2000. The brief targets a lower ceiling on purpose:
-#: a message that arrives pre-wrapped by the client is easier to read than one
-#: the client has to squeeze, and mobile clients reserve more room for the
-#: author line than desktop does.
+# Historical target for the preview of an ordinary week; actual delivery
+# chunks long messages against the configured Discord payload limit.
 MESSAGE_LIMIT = 1800
-
-#: How much of the analysis body makes the brief. One sentence is enough for a
-#: skim; the full document already holds the detail.
-BRIEF_BULLETS = 4
-
-
-def flag_of(code: str) -> str:
-    # A globe for events with no issuing country (token unlocks, Fed). Guessing a
-    # flag for a token would be worse than admitting there isn't one.
-    return FLAG.get((code or "").upper(), "🌐")
-
-
-def _short(value: str, limit: int = 58) -> str:
-    """Trim a channel clause at a word boundary.
-
-    These clauses come from the analysis layer and can run to a full sentence
-    ("an overshoot driven by one volatile component is discounted faster than a
-    broad-based one"). In a four-bullet brief the tail is noise; cutting at a
-    space keeps the phrase readable instead of shearing a word.
-    """
-    if len(value) <= limit:
-        return value
-    cut = value[:limit].rsplit(" ", 1)[0]
-    return cut.rstrip(",;.") + "…"
 
 
 def merge_twin_tranches(unlocks: Iterable[UnlockEvent]) -> list[dict]:
@@ -152,10 +81,6 @@ def _tier(group: dict) -> str:
     if (pct is not None and pct >= 2) or (mult is not None and mult >= 1):
         return "Moderate"
     return "Low"
-
-
-def _analyses_by_event(analyses: Sequence[MacroAnalysis]) -> dict[str, MacroAnalysis]:
-    return {a.event.event_id: a for a in analyses}
 
 
 # -- message one -------------------------------------------------------------
@@ -274,119 +199,39 @@ def build_schedule_message(week: Week,
 
     lines.append("")
     lines.append(SCHEDULE_FOOTNOTE)
-    return _fit_message("\n".join(lines))
-
-
-# -- message two -------------------------------------------------------------
-def build_brief_message(week: Week,
-                        macro_events: Sequence[MacroEvent],
-                        unlock_events: Sequence[UnlockEvent],
-                        macro_analyses: Sequence[MacroAnalysis],
-                        unlock_analyses: Sequence[UnlockAnalysis]) -> str:
-    analyses = _analyses_by_event(macro_analyses)
-
-    no_estimate = [e for e in macro_events if e.forecast in (None, "")]
-    lines = [
-        f"**MAINFRAME · WEEK {week.week_of_month} BRIEF**  ·  `{week.month_name}`",
-        "_Interpretation only · not a trading signal_",
-        "",
-    ]
-
-    # 1 — the shape of the week, stated as a count rather than a claim about it.
-    if macro_events:
-        share = len(no_estimate) / len(macro_events)
-        if share >= 0.5:
-            lines.append(
-                f"**No consensus.** {len(no_estimate)} of {len(macro_events)} releases "
-                f"publish no estimate, so the print is read against the prior reading "
-                f"rather than against a forecast."
-            )
-        else:
-            lines.append(
-                f"**Mostly measured.** {len(macro_events) - len(no_estimate)} of "
-                f"{len(macro_events)} releases carry a published consensus."
-            )
-
-    # 2 — the transmission line. Pick the *tightest* scenario breakdown rather than
-    # the first one: an event whose channels are one clause each explains the
-    # mechanism in a line, where a wordy one needs truncating to say less.
-    best: tuple[int, str, str] | None = None
-    for ev in macro_events:
-        a = analyses.get(ev.event_id)
-        if a is None or not a.scenarios:
-            continue
-        summary = channel_summary(a.scenarios)
-        if not summary:
-            continue
-        if best is None or len(summary) < best[0]:
-            best = (len(summary), summary, ev.country_code)
-    if best:
-        trimmed = []
-        for part in best[1].split("; "):
-            if " → " in part:
-                direction, channel = part.split(" → ", 1)
-                trimmed.append(f"{direction} → {_short(channel)}")
-            else:
-                trimmed.append(_short(part))
-        # No flag emoji mid-sentence: it forced a line break on mobile and left
-        # the sentence starting with a picture.
-        lines.extend([
-            "",
-            f"**Transmission.** " + "; ".join(trimmed) + ". "
-            f"A cooler print lowers yields and the dollar; a hotter print raises them.",
-        ])
-
-    # 3 — supply, ordered by size, because that is how a reader triages it.
-    groups = sorted(merge_twin_tranches(unlock_events), key=lambda g: -g["usd"])
-    if groups:
-        top = groups[0]
-        rest = len(groups) - 1
-        mult = _volume_multiple(top)
-        mult_s = f" · {mult:.1f}x vol" if mult is not None else ""
-        lines.extend([
-            "",
-            f"**Supply.** Largest single event is **{top['token']}** "
-            f"{_fmt_usd(top['usd'])} = {_fmt_pct(top['pct'])} of float"
-            f"{mult_s}, isolated to that token's own cap table"
-            + (f"; {rest} smaller events the same week." if rest else "."),
-        ])
-
-    # 4 — what to watch, chosen by size and spread, never by predicted outcome.
-    if macro_events:
-        busiest = max(week.days(),
-                      key=lambda d: sum(1 for e in macro_events if e.date_wib == d.isoformat()))
-        count = sum(1 for e in macro_events if e.date_wib == busiest.isoformat())
-        if count >= 2:
-            lines.extend([
-                "",
-                f"**Watch.** {busiest:%a %d %b} carries {count} releases, "
-                f"the densest day of the week; a thinner book around it widens the move "
-                f"on each print.",
-            ])
-
-    return _fit_message("\n".join(lines))
-
-
-def _fit_message(text: str) -> str:
-    """Last resort: keep a message under the limit without cutting a word.
-
-    Bullets are dropped from the end until it fits. Truncating mid-sentence
-    would be worse than losing the least important bullet, and any hard cut is
-    exactly the failure this module exists to avoid.
-    """
-    if len(text) <= MESSAGE_LIMIT:
-        return text
-    lines = text.split("\n")
-    while len("\n".join(lines)) > MESSAGE_LIMIT:
-        # Drop the last bullet, then the last non-empty line.
-        idx = next((i for i in range(len(lines) - 1, -1, -1)
-                    if lines[i].startswith("•")), None)
-        if idx is None:
-            idx = next((i for i in range(len(lines) - 1, -1, -1) if lines[i].strip()), None)
-        if idx is None:
-            break
-        lines.pop(idx)
     return "\n".join(lines)
+
+
+# -- optional context ---------------------------------------------------------
+def build_weekly_notes(macro_events: Sequence[MacroEvent],
+                       unlock_events: Sequence[UnlockEvent]) -> str:
+    """Only publish notes that add context absent from the calendar.
+
+    An estimate is considered absent when it is null or empty. Qualitative
+    releases count as having no estimate too, but do not on their own trigger a
+    note about prior readings. Group tranches by date as well as token and time;
+    the same token at the same time on a different day is not the same unlock.
+    """
+    notes: list[str] = []
+    missing = [e for e in macro_events if e.forecast in (None, "")]
+    if (macro_events and len(missing) >= 2 and len(missing) * 2 >= len(macro_events)
+            and any(e.previous not in (None, "") for e in missing)):
+        notes.append(f"• **Macro:** {len(missing)} of {len(macro_events)} releases have "
+                     "no published estimate. The previous reading is a reference, not a forecast.")
+
+    by_day: dict[str, list[UnlockEvent]] = {}
+    for unlock in unlock_events:
+        by_day.setdefault(unlock.unlock_date_wib, []).append(unlock)
+    flagged: set[str] = set()
+    for day in sorted(by_day):
+        for group in merge_twin_tranches(by_day[day]):
+            if group["pct"] is not None and group["pct"] > 100:
+                flagged.add(group["token"])
+    for symbol in sorted(flagged):
+        notes.append(f"• **{symbol}:** The unlock exceeds reported circulating supply. "
+                     "The float denominator needs verification; an unlock does not mean recipients will sell.")
+
+    return "\n".join(["**WEEKLY NOTES**", *notes]) if notes else ""
 
 
 def build_digest(week: Week,
@@ -394,9 +239,7 @@ def build_digest(week: Week,
                  unlock_events: Sequence[UnlockEvent],
                  macro_analyses: Sequence[MacroAnalysis],
                  unlock_analyses: Sequence[UnlockAnalysis]) -> list[str]:
-    """The two messages, in order."""
-    return [
-        build_schedule_message(week, macro_events, unlock_events),
-        build_brief_message(week, macro_events, unlock_events,
-                            macro_analyses, unlock_analyses),
-    ]
+    """The calendar followed by optional, data-driven notes."""
+    schedule = build_schedule_message(week, macro_events, unlock_events)
+    notes = build_weekly_notes(macro_events, unlock_events)
+    return [schedule, notes] if notes else [schedule]

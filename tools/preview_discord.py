@@ -1,11 +1,10 @@
 """Render the real Discord messages to PNG, so the card can be reviewed as an image.
 
-This is a *preview* tool. It is not part of the calendar pipeline and nothing in
-`src/` imports it — the point is that the PNG is drawn from the exact strings the
-publisher would send, not from a mock-up, so what you see is what Discord shows.
+This is a *preview* tool. Calendar and notes use the publisher's exact text.
+The calendar PNG is posted last; full schedule and analysis previews stay local.
 
     python3 tools/preview_discord.py            # schedule card
-    python3 tools/preview_discord.py --all      # card + analysis + outlook
+    python3 tools/preview_discord.py --all      # local card + analysis, calendar + notes
 
 Why it exists: Discord renders colour only inside a ```ansi fence, and only the
 16 basic colours. Reading the raw file in an editor shows escape garbage; this
@@ -360,7 +359,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--all", action="store_true", help="also render analysis + outlook")
     ap.add_argument("--digest", action="store_true",
-                    help="render the calendar message posted to Discord")
+                    help="render the calendar and optional notes posted to Discord")
     args = ap.parse_args()
 
     from src.config import Config
@@ -390,16 +389,20 @@ def main() -> int:
         made += render(chunk_analysis_for_discord(analysis, 1900),
                        "DISCORD PREVIEW · ANALYSIS",
                        out_dir / f"discord_preview_analysis_{stamp}.png",
-                       f"{week.week_profile_label} · as posted to Discord")
+                       f"{week.week_profile_label} · local report only")
 
     if args.digest or args.all:
         from src.digest import build_digest
         msgs = build_digest(week, assets["macro_events"], assets["unlock_events"],
                             assets["macro_analyses"], assets["unlock_analyses"])
-        for i, msg in enumerate(msgs[:1], 1):
-            made += render([msg], "MAINFRAME · CALENDAR",
+        from src.text_report import chunk_analysis_for_discord, discord_payload_size
+        limit = int(cfg.get("discord.max_message_chars", 1900))
+        for i, msg in enumerate(msgs, 1):
+            chunks = chunk_analysis_for_discord(msg, limit)
+            largest = max((discord_payload_size(c) for c in chunks), default=0)
+            made += render(chunks, "DISCORD PREVIEW · " + ("CALENDAR" if i == 1 else "WEEKLY NOTES"),
                            out_dir / f"discord_digest_{stamp}_{i}.png",
-                           f"{len(msg)} characters · limit 1800")
+                           f"{len(chunks)} message(s) · largest {largest} bytes · limit {limit}")
 
     for p in made:
         print(f"wrote {p}  ({p.stat().st_size / 1024:.0f} KB)")

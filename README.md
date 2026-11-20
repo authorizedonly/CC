@@ -35,14 +35,16 @@ Two commands, no credentials, no network:
 | Command | What it gives you |
 |---|---|
 | `run_calendar.py --show` | Every message the bot would send, printed in full with its byte size, ending in `OK` or `FAIL` against the limit. |
-| `tools/make_previews.py --all` | Calendar, analysis and outlook previews plus a local schedule-card preview and an index at `outputs/preview/PREVIEW.md`. |
+| `tools/make_previews.py --all` | Calendar and optional notes previews plus local report previews and an index at `outputs/preview/PREVIEW.md`. |
 
-The calendar, analysis and outlook previews are rendered from the message payloads.
-The full schedule-card preview is a local report and is not posted to Discord.
+Discord receives the calendar text, optional weekly notes, then the calendar PNG
+as the final message without a caption. The detailed schedule, analysis and
+outlook stay local. Text previews use the same chunking as the publisher.
 
 ```
 outputs/preview/
   discord_digest_<week>_1.png          calendar message
+  discord_digest_<week>_2.png          optional weekly notes
   discord_preview_schedule_<week>_N.png local schedule card, page N
   discord_preview_analysis_<week>_N.png analysis, page N
   discord_preview_outlook_<week>_N.png  outlook, page N
@@ -59,7 +61,7 @@ outputs/preview/
 | `--offline` | Never touch the network; use the cache or verified snapshot only. |
 | `--preview` | Generate files, then print schedule + analysis + outlook. |
 | `--show` | Print every Discord message in full, with its serialised size. Exits without sending. |
-| `--publish` | Send image and messages to Discord. Requires `discord.auto_post = true` **and** credentials in the environment. |
+| `--publish` | Send the calendar, optional notes, then the PNG to Discord. Requires `discord.auto_post = true` **and** credentials in the environment. |
 | `--status` | Print provider/Discord status as JSON and exit. |
 | `--config PATH` | Use an alternative `config.json`. |
 
@@ -228,11 +230,13 @@ Then set `"auto_post": true` in `config/config.json` and run `--publish`.
   skipped with an explicit message.
 * Error strings pass through `_scrub()`, which redacts webhook URLs, `token=`
   query values, `Authorization` headers and `Bot` tokens before logging.
-* Messages are split on logical block boundaries under the 1900-character
-  limit; the image is sent as a multipart attachment.
+* Long calendar and notes are split without dropping events, under the configured
+  Discord payload limit.
 
-**Message order:** image → weekly schedule → fundamental analysis → weekly
-outlook, each as separate messages.
+**Message order:** calendar → weekly notes (when useful) → calendar PNG without
+a caption. Set `discord.post_image` to `false` to omit the image. Fundamental
+analysis and weekly outlook remain local; legacy `post_analysis` and
+`post_outlook` settings do not send them.
 
 ---
 
