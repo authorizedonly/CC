@@ -1,29 +1,26 @@
 # Preview set — 2026-11-23_to_2026-11-29
 
-Generated from the same code path the bot runs. Nothing here was drawn by hand: every image is the serialised message, rendered.
+Calendar, analysis and outlook previews use Discord payloads. The full schedule card is a local report preview and is not posted.
 
 ## Sizes
 
 | Output | Check |
 | --- | --- |
 | digest 1 | 975 chars · under limit 1800 |
-| digest 2 | 680 chars · under limit 1800 |
 | schedule card | 4 messages · largest 1647 bytes · OK |
+| outlook | 1 messages · largest 1744 bytes · OK |
 
 `discord_light_check_*` is the same message on Discord's light theme. It exists because colour contrast is theme-dependent: a hue that reads well on dark can vanish on white, and the payload is byte-identical either way.
 
 ## Files
 
-- `discord_digest_2026-11-23_2026-11-29_1.png` — 137 KB
-- `discord_digest_2026-11-23_2026-11-29_2.png` — 63 KB
-- `discord_light_check_2026-11-23_2026-11-29_1.png` — 130 KB
-- `discord_light_check_2026-11-23_2026-11-29_2.png` — 34 KB
-- `discord_preview_analysis_2026-11-23_2026-11-29_1.png` — 201 KB
-- `discord_preview_analysis_2026-11-23_2026-11-29_2.png` — 216 KB
-- `discord_preview_analysis_2026-11-23_2026-11-29_3.png` — 195 KB
-- `discord_preview_analysis_2026-11-23_2026-11-29_4.png` — 175 KB
-- `discord_preview_schedule_2026-11-23_2026-11-29_1.png` — 130 KB
-- `discord_preview_schedule_2026-11-23_2026-11-29_2.png` — 96 KB
+- `discord_digest_2026-11-23_2026-11-29_1.png` — 136 KB
+- `discord_light_check_2026-11-23_2026-11-29.png` — 140 KB
+- `discord_preview_analysis_2026-11-23_2026-11-29_1.png` — 209 KB
+- `discord_preview_analysis_2026-11-23_2026-11-29_2.png` — 120 KB
+- `discord_preview_outlook_2026-11-23_2026-11-29.png` — 179 KB
+- `discord_preview_schedule_2026-11-23_2026-11-29_1.png` — 129 KB
+- `discord_preview_schedule_2026-11-23_2026-11-29_2.png` — 95 KB
 
 ## Regenerate
 

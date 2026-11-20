@@ -200,7 +200,7 @@ def test_no_two_events_open_with_the_same_words(bundle):
     openings = []
     for block in md.split("\n\n"):
         block = block.strip()
-        if not block or block[0] in "#>*-123456789`":
+        if not block or block[0] in "#>*-123456789`•":
             continue
         openings.append(" ".join(block.split()[:4]))
     doubled = [o for o, n in collections.Counter(openings).items() if n > 1]

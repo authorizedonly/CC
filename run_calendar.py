@@ -241,33 +241,23 @@ def completion_report(cfg: Config, week, assets: dict, outputs: dict,
 def print_discord_payload(outputs: dict, cfg) -> None:
     """Show the exact messages the publisher would send, and their sizes.
 
-    A dry run that only prints the .md files is not a real check: the .md has no
-    ANSI escapes and no chunk boundaries, so it cannot show whether the card
-    arrived intact. This prints the serialised payloads — the same strings that
-    go into the HTTP body — and flags anything that would be rejected.
+    Print the same text payloads sent to Discord and flag oversized messages.
+    The optional image is uploaded without a text caption.
     """
-    from src.text_report import (chunk_for_discord, discord_payload_size,
-                                 split_schedule_for_discord)
-
-    use_ansi = cfg.get("discord.use_ansi", True) and bool(outputs.get("schedule_ansi"))
-    card = outputs.get("schedule_ansi") if use_ansi else outputs.get("schedule", "")
-    messages: list[tuple[str, str]] = []
-
-    for msg in outputs.get("digest") or []:
-        messages.append(("digest", msg))
-    messages.append(("schedule header", "**MAINFRAME | WEEKLY SCHEDULE (WIB)**"))
-    for msg in split_schedule_for_discord(card, 1900, fence_lang="ansi" if use_ansi else ""):
-        messages.append(("schedule card", msg))
-    if cfg.get("discord.post_analysis", True):
-        for msg in chunk_for_discord("**MAINFRAME | FUNDAMENTAL ANALYSIS**\n"
-                                     + outputs.get("analysis", ""), 1900):
-            messages.append(("analysis", msg))
-    if cfg.get("discord.post_outlook", True):
-        for msg in chunk_for_discord("**MAINFRAME | WEEKLY OUTLOOK**\n"
-                                     + outputs.get("outlook", ""), 1900):
-            messages.append(("outlook", msg))
+    from src.text_report import chunk_analysis_for_discord, discord_payload_size
 
     limit = int(cfg.get("discord.max_message_chars", 1900))
+    messages: list[tuple[str, str]] = []
+    digest = outputs.get("digest") or []
+    if digest and cfg.get("discord.post_digest", True):
+        messages.append(("calendar", digest[0]))
+    if cfg.get("discord.post_analysis", True):
+        for msg in chunk_analysis_for_discord(outputs.get("analysis", ""), limit):
+            messages.append(("analysis", msg))
+    if cfg.get("discord.post_outlook", True):
+        for msg in chunk_analysis_for_discord(outputs.get("outlook", ""), limit):
+            messages.append(("outlook", msg))
+
     print()
     print("=" * 78)
     print(f"DISCORD PAYLOAD — {len(messages)} message(s). Nothing was sent.")

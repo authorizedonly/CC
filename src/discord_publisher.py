@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 from .config import Config
-from .text_report import chunk_for_discord, split_schedule_for_discord
+from .text_report import chunk_analysis_for_discord
 
 API_BASE = "https://discord.com/api/v10"
 
@@ -198,45 +198,26 @@ class DiscordPublisher:
         result = PublishResult(attempted=True, ok=False, transport=self.transport())
         try:
             if image_path and self.cfg.get("discord.post_image", True) and image_path.exists():
-                self._send_image(image_path, "MAINFRAME | CRYPTO CALENDAR — weekly calendar")
+                self._send_image(image_path, "")
                 result.image_uploaded = True
                 result.messages_sent += 1
                 time.sleep(self.delay)
 
-            # Two-message digest first: it is what a phone reader actually opens.
-            # The full card (image, ANSI schedule, analysis, outlook) follows as the
-            # record. Both are built from the same events, so they cannot disagree.
+            # Only the grouped calendar is posted; the brief and the older
+            # detailed schedule remain available for local reporting.
             if digest and self.cfg.get("discord.post_digest", True):
-                for message in digest:
-                    self._send_text(message)
-                    result.messages_sent += 1
-                    time.sleep(self.delay)
-
-            # The schedule is a monospace table; splitting it anywhere but on a
-            # day boundary would shear its columns, so it uses its own splitter
-            # and is posted as one or more fenced, self-contained messages.
-            if self.cfg.get("discord.post_schedule", True):
-                self._send_text("**MAINFRAME · WEEKLY SCHEDULE**  ·  `WIB (UTC+7)`")
+                self._send_text(digest[0])
                 result.messages_sent += 1
                 time.sleep(self.delay)
-                # Prefer the ANSI-coloured render; Discord only shows colour inside
-                # an ```ansi block. Falls back to the plain card if unavailable.
-                use_ansi = bool(schedule_ansi) and self.cfg.get("discord.use_ansi", True)
-                card = schedule_ansi if use_ansi else schedule_md
-                for chunk in split_schedule_for_discord(
-                        card, self.max_chars, fence_lang="ansi" if use_ansi else ""):
+
+            if self.cfg.get("discord.post_analysis", True):
+                for chunk in chunk_analysis_for_discord(analysis_md, self.max_chars):
                     self._send_text(chunk)
                     result.messages_sent += 1
                     time.sleep(self.delay)
 
-            sections = []
-            if self.cfg.get("discord.post_analysis", True):
-                sections.append(("**MAINFRAME | FUNDAMENTAL ANALYSIS**\n" + analysis_md))
             if self.cfg.get("discord.post_outlook", True):
-                sections.append(("**MAINFRAME | WEEKLY OUTLOOK**\n" + outlook_md))
-
-            for section in sections:
-                for chunk in chunk_for_discord(section, self.max_chars):
+                for chunk in chunk_analysis_for_discord(outlook_md, self.max_chars):
                     self._send_text(chunk)
                     result.messages_sent += 1
                     time.sleep(self.delay)

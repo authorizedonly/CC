@@ -93,13 +93,42 @@ def test_configured_webhook_delivers_messages(tmp_path, monkeypatch):
 
     monkeypatch.setattr(dp, "_post", fake_post)
     pub = DiscordPublisher(_cfg(tmp_path, auto_post=True))
-    result = pub.publish(None, "schedule body", "analysis body", "outlook body", enabled=True)
+    result = pub.publish(None, "schedule body", "**FUNDAMENTAL ANALYSIS**\n\nanalysis body", "**WEEKLY MARKET OUTLOOK**\n\noutlook body", enabled=True)
     assert result.ok and result.transport == "webhook"
-    # schedule header + schedule card + analysis + outlook
-    assert result.messages_sent == 4
-    assert any("WEEKLY SCHEDULE" in m for m in sent)
+    # Analysis and outlook remain; the old schedule is not posted.
+    assert result.messages_sent == 2
+    assert all("WEEKLY SCHEDULE" not in m and "schedule body" not in m for m in sent)
     assert any("FUNDAMENTAL ANALYSIS" in m for m in sent)
-    assert any("WEEKLY OUTLOOK" in m for m in sent)
+    assert any("WEEKLY MARKET OUTLOOK" in m for m in sent)
+
+
+@pytest.mark.parametrize("transport", ["webhook", "bot"])
+def test_only_calendar_digest_is_posted_and_image_has_no_caption(tmp_path, monkeypatch, transport):
+    import src.discord_publisher as dp
+
+    monkeypatch.setenv("TEST_WEBHOOK", "https://discord.com/api/webhooks/1/abc")
+    if transport == "bot":
+        monkeypatch.setenv("TEST_TOKEN", "test-token")
+        monkeypatch.setenv("TEST_CHANNEL", "123")
+    else:
+        monkeypatch.delenv("TEST_TOKEN", raising=False)
+        monkeypatch.delenv("TEST_CHANNEL", raising=False)
+    sent, uploads = [], []
+    monkeypatch.setattr(dp, "_post", lambda url, payload, headers, **kw:
+                        (sent.append(payload["content"]), (200, {}))[1])
+    monkeypatch.setattr(dp, "_post_multipart", lambda url, fields, path, headers, **kw:
+                        (uploads.append((fields, path)), (200, {}))[1])
+    image = tmp_path / "calendar.png"
+    image.write_bytes(b"image")
+    pub = DiscordPublisher(_cfg(tmp_path, post_schedule=True))
+    result = pub.publish(image, "old schedule", "**FUNDAMENTAL ANALYSIS**\n\nanalysis", "**WEEKLY MARKET OUTLOOK**\n\noutlook", enabled=True,
+                         schedule_ansi="old ansi schedule",
+                         digest=["grouped calendar", "unwanted brief"])
+    assert result.ok and result.transport == transport
+    assert result.messages_sent == 4 and result.image_uploaded
+    assert uploads == [({"content": ""}, image)]
+    assert sent == ["grouped calendar", "**FUNDAMENTAL ANALYSIS**\n\nanalysis",
+                    "**WEEKLY MARKET OUTLOOK**\n\noutlook"]
 
 
 def test_long_analysis_is_split_into_multiple_messages(tmp_path, monkeypatch):
@@ -114,7 +143,7 @@ def test_long_analysis_is_split_into_multiple_messages(tmp_path, monkeypatch):
     pub = DiscordPublisher(_cfg(tmp_path, auto_post=True))
     long_analysis = "\n\n".join(f"### Event {i}\n" + "detail " * 90 for i in range(12))
     pub.publish(None, "s", long_analysis, "o", enabled=True)
-    assert len(sent) > 3
+    assert len(sent) > 2
     assert all(len(m) <= 1900 for m in sent)
 
 
@@ -335,3 +364,81 @@ def test_chunking_loses_nothing():
         assert all(discord_payload_size(c) <= limit for c in chunks)
         assert all(c.count("```") % 2 == 0 for c in chunks)
         assert strip("".join(chunks).replace("```", "")) == strip(card.replace("```", ""))
+
+
+def test_show_respects_calendar_switch_and_message_limit(tmp_path, capsys):
+    import run_calendar
+
+    cfg = _cfg(tmp_path, post_digest=False, post_analysis=False,
+               post_outlook=True, max_message_chars=150)
+    run_calendar.print_discord_payload({
+        "digest": ["grouped calendar", "unwanted brief"],
+        "schedule": "old schedule",
+        "outlook": "outlook details",
+    }, cfg)
+    printed = capsys.readouterr().out
+    assert "grouped calendar" not in printed
+    assert "unwanted brief" not in printed
+    assert "old schedule" not in printed
+    assert "outlook details" in printed
+    assert "limit 150" in printed
+
+
+def test_real_analysis_publisher_and_show_use_same_chunks(tmp_path, monkeypatch, capsys):
+    from datetime import date
+    import run_calendar
+    import src.discord_publisher as dp
+    from src.text_report import chunk_analysis_for_discord
+    from src.timezone_handler import week_from_monday
+
+    week = week_from_monday(date(2026, 11, 23))
+    assets = run_calendar.build_assets_for_week(Config.load(), week, offline=True)
+    outputs = run_calendar.write_outputs(Config.load(), week, assets, dry_run=True)
+    cfg = _cfg(tmp_path, post_image=False, post_digest=False,
+               post_analysis=True, post_outlook=False)
+    monkeypatch.setenv("TEST_WEBHOOK", "https://discord.com/api/webhooks/1/abc")
+    monkeypatch.delenv("TEST_TOKEN", raising=False)
+    monkeypatch.delenv("TEST_CHANNEL", raising=False)
+    sent = []
+    monkeypatch.setattr(dp, "_post", lambda url, payload, headers, **kw:
+                        (sent.append(payload["content"]), (200, {}))[1])
+    result = DiscordPublisher(cfg).publish(None, outputs["schedule"], outputs["analysis"],
+                                           outputs["outlook"], enabled=True,
+                                           digest=outputs["digest"])
+    expected = chunk_analysis_for_discord(outputs["analysis"], 1900)
+    assert result.ok and sent == expected
+    assert sum(msg.count("FUNDAMENTAL ANALYSIS") for msg in sent) == 1
+    assert "MAINFRAME | FUNDAMENTAL ANALYSIS" not in "\n".join(sent)
+    run_calendar.print_discord_payload(outputs, cfg)
+    shown = capsys.readouterr().out
+    assert all(msg in shown for msg in expected)
+
+
+def test_real_outlook_is_published_once_and_matches_show(tmp_path, monkeypatch, capsys):
+    from datetime import date
+    import run_calendar
+    import src.discord_publisher as dp
+    from src.text_report import chunk_analysis_for_discord
+    from src.timezone_handler import week_from_monday
+
+    week = week_from_monday(date(2026, 11, 23))
+    assets = run_calendar.build_assets_for_week(Config.load(), week, offline=True)
+    outputs = run_calendar.write_outputs(Config.load(), week, assets, dry_run=True)
+    cfg = _cfg(tmp_path, post_image=False, post_digest=False, post_analysis=False,
+               post_outlook=True)
+    monkeypatch.setenv("TEST_WEBHOOK", "https://discord.com/api/webhooks/1/abc")
+    monkeypatch.delenv("TEST_TOKEN", raising=False)
+    monkeypatch.delenv("TEST_CHANNEL", raising=False)
+    sent = []
+    monkeypatch.setattr(dp, "_post", lambda url, payload, headers, **kw:
+                        (sent.append(payload["content"]), (200, {}))[1])
+    result = DiscordPublisher(cfg).publish(None, outputs["schedule"], outputs["analysis"],
+                                           outputs["outlook"], enabled=True,
+                                           digest=outputs["digest"])
+    expected = chunk_analysis_for_discord(outputs["outlook"], 1900)
+    assert result.ok and sent == expected
+    assert sum(msg.count("WEEKLY MARKET OUTLOOK") for msg in sent) == 1
+    assert all("MAINFRAME | WEEKLY" not in msg for msg in sent)
+    run_calendar.print_discord_payload(outputs, cfg)
+    shown = capsys.readouterr().out
+    assert all(msg in shown for msg in expected)
