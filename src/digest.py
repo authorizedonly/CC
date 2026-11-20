@@ -10,7 +10,8 @@ This module produces the short form — exactly two messages, both comfortably
 under Discord's per-message limit, built from the same normalised events so the
 two can never disagree about a number:
 
-  message 1  the week, grouped by day, unlock tranches that fire on the same
+  message 1  the week as one flat list — ``• 23 Nov — EA Composite PMI 15:00
+             est 51.5 · prev 51.7`` — with tranches that fire on the same
              minute merged into one line
   message 2  four bullets of interpretation, no per-event boilerplate
 
@@ -158,16 +159,6 @@ def _analyses_by_event(analyses: Sequence[MacroAnalysis]) -> dict[str, MacroAnal
 
 
 # -- message one -------------------------------------------------------------
-#: Time column width. Fixed for the whole digest so every day block starts the
-#: name column in the same place; a per-day width would make the week a
-#: staircase.
-TIME_W = 6
-
-#: Ceiling for the name column. The column itself sizes to the longest name in
-#: the message (see `_render_rows`), so long release names are never truncated;
-#: this cap only stops one absurd name from pushing the numbers off a phone.
-NAME_MAX_W = 24
-
 #: One glossary line per concept, not one hint per row. `no est` replaced
 #: `Est —` because an em dash reads as missing data; the release simply has no
 #: published estimate, which is a different fact and deserves to be named.
@@ -182,19 +173,19 @@ REGION_PREFIX = {"US": ("US ",), "EU": ("EA ", "EU "), "UK": ("UK ",), "JP": ("J
 
 
 def _schedule_header(week: Week, unlocks: int, macros: int) -> list[str]:
-    """Three lines: what the week is, its days, then what is in it.
+    """Title in the reference shape: ``November: WEEK #4 CRYPTO CALENDAR``.
 
-    The week is named by month and by its position inside that month, because
-    ``W48`` is an ISO artefact — a reader cannot check it against a calendar,
-    and it carries no meaning without the year. ``NOVEMBER 2026 · WEEK 4`` is
-    verifiable at a glance. No ``###`` heading: an embed already has a title,
-    so a markdown heading above it is one more line of chrome, not structure.
+    Month in title case, the week as ``WEEK #n`` — the form a reader already
+    knows from the calendar this is modelled on. The date range and timezone
+    left the header because every bullet now carries its own date; the counts
+    stay as a plain second line because they are the week's shape at a glance.
     """
+    # `month_name` carries the year ("NOVEMBER 2026"); the reference title does
+    # not, and the post date already gives the year its context.
+    month = week.month_name.split()[0].capitalize()
     return [
-        f"**MAINFRAME · WEEKLY SCHEDULE**  ·  `WIB (UTC+7)`",
-        f"`{week.month_name} · WEEK {week.week_of_month}` · "
-        f"`{week.monday:%d}–{week.sunday:%d} {week.sunday:%b}` · "
-        f"`{unlocks} unlocks · {macros} macro`",
+        f"**{month}: WEEK #{week.week_of_month} CRYPTO CALENDAR**",
+        f"{unlocks} unlocks · {macros} macro",
     ]
 
 
@@ -211,7 +202,7 @@ def _unlock_row(group: dict) -> tuple[str, str, str]:
     # ASCII, not ⚠️: the emoji renders as a tofu box in any monospace font that
     # ships without an emoji face, and it drags the row's alignment with it.
     mark = " !" if _tier(group) == "Extreme" else ""
-    body = (f"unlock  {_fmt_usd(group['usd'])} · {_fmt_pct(group['pct'])} of float"
+    body = (f"unlock {_fmt_usd(group['usd'])} · {_fmt_pct(group['pct'])} of float"
             f"{mult_s}{mark}")
     return group["time"], group["token"], body
 
@@ -240,18 +231,16 @@ def _macro_row(ev: MacroEvent) -> tuple[str, str, str]:
     return stamp, name, body
 
 
-def _render_rows(rows: list[tuple[str, str, str]]) -> list[str]:
-    """Pad the name column to the longest name in the message, capped.
+def _bullet(day, stamp: str, name: str, body: str) -> str:
+    """One event as ``• 23 Nov — EA Composite PMI 15:00 est 51.5 · prev 51.7``.
 
-    A fixed width either clips a long release name or leaves a canyon of spaces
-    under the short ones; both were visible in the first draft. Sizing the
-    column to the content keeps rows aligned without truncating a single name.
+    Date first, then the name, then the time when one is known, then the detail
+    — the order the reference calendar uses. ``TBA`` is omitted rather than
+    printed: a bullet that says ``TBA`` for every untimed unlock is noise, and
+    the absence of a time already means untimed.
     """
-    if not rows:
-        return []
-    width = min(max(len(name) for _, name, _ in rows), NAME_MAX_W)
-    return [f"• {stamp:<{TIME_W}}{name:<{width}}  {body}"
-            for stamp, name, body in rows]
+    when = "" if stamp in ("TBA", "") else f" {stamp}"
+    return f"• {day.day} {day:%b} — {name}{when} {body}"
 
 
 def build_schedule_message(week: Week,
@@ -264,14 +253,8 @@ def build_schedule_message(week: Week,
     for un in unlock_events:
         by_day_unlock.setdefault(un.unlock_date_wib, []).append(un)
 
-    per_day = {d: len(by_day_macro.get(d, [])) + len(by_day_unlock.get(d, []))
-               for d in (day.isoformat() for day in week.days())}
-    busiest = max(per_day.values(), default=0)
-
-    # Every day's rows are collected before any of them is printed: the name
-    # column has to be one width for the whole message, or each day block starts
-    # its numbers in a different place and the week reads as a zigzag.
-    blocks: list[tuple[str, list[tuple[str, str, str]]]] = []
+    lines = _schedule_header(week, len(unlock_events), len(macro_events))
+    lines.append("")
     for day in week.days():
         iso = day.isoformat()
         macros = sorted(by_day_macro.get(iso, []), key=lambda e: e.sort_key)
@@ -279,29 +262,17 @@ def build_schedule_message(week: Week,
                          key=lambda u: (u.time_wib == "TBA", u.time_wib))
         if not (macros or unlocks):
             continue
-
-        count = len(macros) + len(unlocks)
-        # The densest day is named once, on its own heading, instead of being
-        # described again in a closing sentence further down.
-        note = " · densest day" if count == busiest and count >= 4 else ""
-        # Unlocks first: supply events are the reason a reader opens this for a
-        # specific token, and they are the shorter list.
-        rows = [_unlock_row(g) for g in merge_twin_tranches(unlocks)]
-        rows += [_macro_row(ev) for ev in macros]
-        blocks.append((f"**{day:%a %d %b}**{note}", rows))
-
-    all_rows = [row for _, rows in blocks for row in rows]
-    rendered = _render_rows(all_rows)  # one width for the whole message
-    lines = _schedule_header(week, len(unlock_events), len(macro_events))
-    cursor = 0
-    for heading, rows in blocks:
-        lines.append("")
-        lines.append(heading)
-        lines.extend(rendered[cursor:cursor + len(rows)])
-        cursor += len(rows)
+        # Unlocks first within a day: supply events are the reason a reader
+        # opens this for a specific token, and they are the shorter list. The
+        # densest day is named in the brief, not here — one bullet list, no
+        # day headings, no repeated commentary.
+        for g in merge_twin_tranches(unlocks):
+            lines.append(_bullet(day, *_unlock_row(g)))
+        for ev in macros:
+            lines.append(_bullet(day, *_macro_row(ev)))
 
     lines.append("")
-    lines.append(f"`{SCHEDULE_FOOTNOTE}`")
+    lines.append(SCHEDULE_FOOTNOTE)
     return _fit_message("\n".join(lines))
 
 

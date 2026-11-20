@@ -6,7 +6,7 @@ Generated from the same code path the bot runs. Nothing here was drawn by hand: 
 
 | Output | Check |
 | --- | --- |
-| digest 1 | 1205 chars · under limit 1800 |
+| digest 1 | 1024 chars · under limit 1800 |
 | digest 2 | 680 chars · under limit 1800 |
 | schedule card | 4 messages · largest 1647 bytes · OK |
 
@@ -14,7 +14,7 @@ Generated from the same code path the bot runs. Nothing here was drawn by hand: 
 
 ## Files
 
-- `discord_digest_2026-11-23_2026-11-29_1.png` — 146 KB
+- `discord_digest_2026-11-23_2026-11-29_1.png` — 131 KB
 - `discord_digest_2026-11-23_2026-11-29_2.png` — 63 KB
 - `discord_light_check_2026-11-23_2026-11-29_1.png` — 130 KB
 - `discord_light_check_2026-11-23_2026-11-29_2.png` — 34 KB

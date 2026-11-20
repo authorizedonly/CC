@@ -81,11 +81,12 @@ def test_no_long_rule_characters_in_the_digest(assets, week):
 
 
 def test_digest_uses_discord_markdown(assets, week):
-    """Bold and code, not a monospace fence: the digest has to reflow."""
+    """Bold title and plain bullets, not a monospace fence: it has to reflow."""
     schedule, brief = _digest(assets, week)
-    assert schedule.startswith("**MAINFRAME")
+    assert schedule.startswith("**November:")
     assert "```" not in schedule
-    assert "**" in schedule and "`" in schedule
+    assert "**" in schedule
+    assert "`" not in schedule  # no monospace islands in the flat list
 
 
 # -- channel direction -------------------------------------------------------
@@ -166,17 +167,17 @@ def test_brief_does_not_restate_no_consensus_per_row(assets, week):
 
 # -- the layout the reader complained about ----------------------------------
 def test_schedule_names_the_month_and_the_week_of_that_month(assets, week):
-    """`W48` cannot be checked on a calendar; `NOVEMBER 2026 · WEEK 4` can."""
+    """`W48` cannot be checked on a calendar; `November: WEEK #4` can."""
     schedule, brief = _digest(assets, week)
-    assert "NOVEMBER 2026 · WEEK 4" in schedule
+    assert "November: WEEK #4 CRYPTO CALENDAR" in schedule
     assert "W48" not in schedule and "W48" not in brief
     # The brief repeats the label because the two messages are read apart, in a
     # channel where the previous message may be scrolled far away.
     assert "WEEK 4" in brief
 
 
-def test_schedule_rows_are_three_columns(assets, week):
-    """One event per row, one style per column, so a row can be read in one pass.
+def test_schedule_rows_are_plain_bullets(assets, week):
+    """One event per bullet, no decoration inside a row.
 
     The version this replaced had six decorations per line (backticked clock,
     flag emoji, `[US]` tag, bold name, backticked estimate, backticked prior)
@@ -192,18 +193,18 @@ def test_schedule_rows_are_three_columns(assets, week):
         assert "[ULK]" not in line and "[US]" not in line and "[EU]" not in line, line
 
 
-def test_every_row_starts_its_body_at_the_same_column(assets, week):
-    """A zigzag column is what made the old block look like noise."""
+def test_every_bullet_carries_its_own_date(assets, week):
+    """One flat list, date on every bullet — no day headings to get lost under.
+
+    The reference calendar is ``• 17 Nov — Fed Chairman Warsh Speaks``: the date
+    is part of the line, so the list reads top to bottom without the reader
+    having to track which day heading a row belongs to.
+    """
     schedule, _ = _digest(assets, week)
-    bodies = ("unlock  ", "no est", "est ", "qualitative")
-    starts = set()
-    for line in schedule.splitlines():
-        if not line.startswith("• "):
-            continue
-        found = [line.find(b) for b in bodies if line.find(b) >= 0]
-        assert found, line
-        starts.add(min(found))
-    assert len(starts) == 1, starts
+    bullets = [l for l in schedule.splitlines() if l.startswith("• ")]
+    assert bullets
+    for line in bullets:
+        assert re.match(r"• \d{1,2} [A-Z][a-z]{2} — ", line), line
 
 
 def test_a_missing_estimate_is_named_not_dashed(assets, week):
