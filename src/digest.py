@@ -231,16 +231,16 @@ def _macro_row(ev: MacroEvent) -> tuple[str, str, str]:
     return stamp, name, body
 
 
-def _bullet(day, stamp: str, name: str, body: str) -> str:
-    """One event as ``• 23 Nov — EA Composite PMI 15:00 est 51.5 · prev 51.7``.
+def _bullet(stamp: str, name: str, body: str) -> str:
+    """One event as ``• EA Composite PMI 15:00 est 51.5 · prev 51.7``.
 
-    Date first, then the name, then the time when one is known, then the detail
-    — the order the reference calendar uses. ``TBA`` is omitted rather than
-    printed: a bullet that says ``TBA`` for every untimed unlock is noise, and
-    the absence of a time already means untimed.
+    The day heading above carries the date, so a bullet never repeats it — on a
+    day with eight events the flat list printed the same date eight times.
+    ``TBA`` is omitted rather than printed: the absence of a time already means
+    untimed, and a bullet that says ``TBA`` for every untimed unlock is noise.
     """
     when = "" if stamp in ("TBA", "") else f" {stamp}"
-    return f"• {day.day} {day:%b} — {name}{when} {body}"
+    return f"• {name}{when} {body}"
 
 
 def build_schedule_message(week: Week,
@@ -254,7 +254,6 @@ def build_schedule_message(week: Week,
         by_day_unlock.setdefault(un.unlock_date_wib, []).append(un)
 
     lines = _schedule_header(week, len(unlock_events), len(macro_events))
-    lines.append("")
     for day in week.days():
         iso = day.isoformat()
         macros = sorted(by_day_macro.get(iso, []), key=lambda e: e.sort_key)
@@ -262,14 +261,16 @@ def build_schedule_message(week: Week,
                          key=lambda u: (u.time_wib == "TBA", u.time_wib))
         if not (macros or unlocks):
             continue
-        # Unlocks first within a day: supply events are the reason a reader
-        # opens this for a specific token, and they are the shorter list. The
-        # densest day is named in the brief, not here — one bullet list, no
-        # day headings, no repeated commentary.
+        # The date sits on its own heading and the day's events hang under it,
+        # so a busy day never repeats the same date down the left edge. Unlocks
+        # first within a day: supply events are the reason a reader opens this
+        # for a specific token, and they are the shorter list.
+        lines.append("")
+        lines.append(f"**{day:%a %d %b}**")
         for g in merge_twin_tranches(unlocks):
-            lines.append(_bullet(day, *_unlock_row(g)))
+            lines.append(_bullet(*_unlock_row(g)))
         for ev in macros:
-            lines.append(_bullet(day, *_macro_row(ev)))
+            lines.append(_bullet(*_macro_row(ev)))
 
     lines.append("")
     lines.append(SCHEDULE_FOOTNOTE)

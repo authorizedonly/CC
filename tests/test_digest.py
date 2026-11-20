@@ -193,18 +193,25 @@ def test_schedule_rows_are_plain_bullets(assets, week):
         assert "[ULK]" not in line and "[US]" not in line and "[EU]" not in line, line
 
 
-def test_every_bullet_carries_its_own_date(assets, week):
-    """One flat list, date on every bullet — no day headings to get lost under.
+def test_each_day_is_named_once_above_its_events(assets, week):
+    """The date sits on its own heading, not repeated down the left edge.
 
-    The reference calendar is ``• 17 Nov — Fed Chairman Warsh Speaks``: the date
-    is part of the line, so the list reads top to bottom without the reader
-    having to track which day heading a row belongs to.
+    The flat list printed ``• 23 Nov —`` on every bullet, so a day with eight
+    events repeated the same date eight times. One heading per day, events
+    hanging under it, reads the same and says the date once.
     """
     schedule, _ = _digest(assets, week)
-    bullets = [l for l in schedule.splitlines() if l.startswith("• ")]
-    assert bullets
-    for line in bullets:
-        assert re.match(r"• \d{1,2} [A-Z][a-z]{2} — ", line), line
+    lines = schedule.splitlines()
+    headings = [l for l in lines if re.match(r"\*\*[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}\*\*", l)]
+    assert headings, "no day headings"
+    # Every bullet hangs under a heading, and no bullet carries a date itself.
+    seen_heading = False
+    for line in lines:
+        if line in headings:
+            seen_heading = True
+        elif line.startswith("• "):
+            assert seen_heading, line
+            assert not re.match(r"• \d{1,2} [A-Z][a-z]{2} — ", line), line
 
 
 def test_a_missing_estimate_is_named_not_dashed(assets, week):
