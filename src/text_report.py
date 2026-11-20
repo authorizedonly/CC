@@ -270,131 +270,80 @@ def build_analysis_markdown(week: Week,
                             macro_analyses: Sequence[MacroAnalysis],
                             unlock_analyses: Sequence[UnlockAnalysis],
                             findings: Sequence[dict] | None = None) -> str:
-    from .tone import meaning
+    from .fundamental_analysis import classify_event
+    lines = ["**FUNDAMENTAL ANALYSIS**", ""]
 
-    lines = [
-        "# MAINFRAME | FUNDAMENTAL ANALYSIS",
-        "",
-        f"{week_display(week)} · {week.monday:%d %b} — {week.sunday:%d %b %Y} · WIB (UTC+7)",
-        "",
-        "Interpretation only. Every number below is in the weekly schedule; "
-        "per-event provenance and provider discrepancies are in the source manifest.",
-        "",
-        "---",
-        "",
-    ]
+    def day_label(iso_date: str) -> str:
+        day = date_cls.fromisoformat(iso_date)
+        return f"{day:%a} {day.day} {day:%b}"
 
     if unlock_analyses:
-        lines.append("## Token Unlocks")
-        lines.append("")
-        # Stated once for the whole section. Repeating "this is not a BTC input"
-        # under every token said the same thing seven times and was the single
-        # biggest source of padding in the document.
-        lines.append("_Every unlock below changes only its own token's float; none is a "
-                     "BTC input, and none transmits to another cap table._")
-        lines.append("")
-        for a in sorted(unlock_analyses, key=lambda x: -(x.unlock.pct_circulating or 0)):
+        lines.extend(["**Token Unlocks**", ""])
+        current_day = None
+        ordered = sorted(unlock_analyses, key=lambda a: (
+            a.unlock.unlock_date_wib, a.unlock.time_wib == "TBA",
+            a.unlock.time_wib, a.unlock.token_symbol))
+        for a in ordered:
             u = a.unlock
-            lines.append(f"### {a.headline}")
-            when = day_heading(u.unlock_date_wib) + (
-                "" if u.time_wib == "TBA" else f" {u.time_wib} WIB")
-            lines.append(f"`{when}` · {u.recipient or 'recipient not disclosed'}"
-                         f" · **{a.impact}** · {a.confidence}  ")
+            if u.unlock_date_wib != current_day:
+                if current_day is not None:
+                    lines.append("")
+                current_day = u.unlock_date_wib
+                lines.append(f"**{day_label(current_day)}**")
+            when = f" · {u.time_wib} WIB" if u.time_wib != "TBA" else ""
             detail = [f"{u.amount_display} {u.token_symbol}"]
-            if u.usd_value:
+            if u.usd_value is not None:
                 detail.append(u.usd_display)
             if u.pct_circulating is not None:
                 detail.append(f"{u.pct_circulating:.2f}% of float")
             if u.pct_total is not None:
                 detail.append(f"{u.pct_total:.2f}% of total")
-            lines.append(f"`{' · '.join(detail)}` · {u.provenance.data_quality}  ")
-            lines.append("")
-            from .tone import concise
-            lines.append(concise(a.body, 2))
-            # There is deliberately no per-token provenance note here. Repeating
-            # "see the source manifest" once per event added three lines of pure
-            # boilerplate to a fourteen-event week and no information; the header
-            # says it once, and the manifest holds the comparison.
-            lines.append("")
+            if u.usd_value is not None and u.daily_volume_usd and u.daily_volume_usd > 0:
+                detail.append(f"{u.usd_value / u.daily_volume_usd:.1f}x daily volume")
+            lines.append(f"• {u.token_symbol}{when} — {' · '.join(detail)}")
+            lines.append(f"  {u.recipient or 'Recipient not disclosed'} · "
+                         f"Impact: **{a.impact}** · {a.confidence} · {u.provenance.data_quality}")
+        lines.extend(["", "An unlock does not establish that recipients will sell.", ""])
 
-    # Grouped by category, in the same order as the schedule card, so the two
-    # documents read in the same sequence instead of two different ones.
-    from .fundamental_analysis import classify_event
-
-    # Grouped by category, in the same order as the schedule card, so the two
-    # documents read in one sequence instead of two different ones.
-    from .fundamental_analysis import classify_event
-
-    lines.append("## Macroeconomic Events")
-    lines.append("")
-    grouped: dict[str, list] = {}
+    lines.extend(["**Macroeconomic Events**", ""])
+    grouped: dict[str, list[MacroAnalysis]] = {}
     for a in macro_analyses:
         grouped.setdefault(_category_of(classify_event(a.event)), []).append(a)
 
-    # Index first: the reader sees the shape of the week before the detail.
-    index = " · ".join(f"{CATEGORY_LABEL.get(c, c)} {len(grouped[c])}"
-                       for c in CATEGORY_ORDER if c != "UNLOCK" and grouped.get(c))
-    if index:
-        lines.append(f"_{index}_")
-        lines.append("")
-
+    category_names = {
+        "POLICY": "Federal Reserve", "INFLATION": "Inflation",
+        "EMPLOYMENT": "Jobs", "ACTIVITY": "Growth",
+        "HOUSING": "Housing", "SENTIMENT": "Survey",
+    }
     for cat in CATEGORY_ORDER:
         members = grouped.get(cat)
         if not members or cat == "UNLOCK":
             continue
-        n = len(members)
-        lines.append(f"### {CATEGORY_LABEL.get(cat, cat)} · {n} release"
-                     f"{'' if n == 1 else 's'}")
-        lines.append("")
-        for a in members:
+        lines.append(f"**{category_names.get(cat, CATEGORY_LABEL.get(cat, cat))}**")
+        current_day = None
+        for a in sorted(members, key=lambda x: (x.event.date_wib, x.event.sort_key)):
             ev = a.event
-            lines.append(f"#### {a.headline}")
-            # Two inline fact lines instead of four labelled ones: scan the header
-            # once, then read prose. A label on every field was the monotony.
-            when = day_heading(ev.date_wib) + ("" if not ev.time_known else f" {ev.time_wib} WIB")
-            # The values already carry their own symbol ("3.1%", "200K"), so the
-            # separate unit field is not appended — doing so printed "3.1% %".
-            prev = ev.previous if ev.previous else "N/A"
-            if ev.forecast:
-                pair = f"`prev {prev}` → `est {ev.forecast}`"
-            else:
-                pair = f"`prev {prev}` → `no estimate published`"
-            lines.append(f"`{when}` · {ev.country} · **{a.impact}** · {a.confidence}  ")
-            lines.append(f"{pair} · {ev.provenance.data_quality}  ")
-            lines.append("")
-            gloss = meaning(ev.short_name)
-            channel = a.body
-            if gloss and channel.endswith(gloss.rstrip(".") + "."):
-                channel = channel[: -len(gloss.rstrip(".") + ".")].strip()
-            # The comparison sentence is already encoded in the fact line
-            # (prev -> est), so only the channel sentence is worth the space.
-            from .tone import concise
-            lines.append(concise(channel, 1) if len(channel.split(". ")) > 1 else channel)
-            if gloss:
-                lines.append("")
-                lines.append(f"> {gloss}")
-            # The three scenarios are the same three every time (below / in line
-            # / above), differing only in which channel they name. Printing the
-            # boilerplate ten times was the main reason the document felt padded;
-            # the channel, which is the part that varies, is kept.
-            summary = channel_summary(a.scenarios)
-            if summary:
-                lines.append("")
-                lines.append(f"**Channels:** {summary}.")
-            # Same rule as the unlock section: one pointer in the header, not one
-            # per event.
-            lines.append("")
+            if ev.date_wib != current_day:
+                if current_day is not None:
+                    lines.append("")
+                current_day = ev.date_wib
+                lines.append(f"**{day_label(current_day)}**")
+            when = f" · {ev.time_wib} WIB" if ev.time_known else ""
+            prev = ev.previous or "not published"
+            estimate = f"est {ev.forecast}" if ev.forecast else "no estimate published"
+            impact = a.impact.removesuffix(" — no consensus")
+            lines.append(f"• {ev.event_name}{when} — {estimate} · prev {prev}"
+                         f" · Impact: **{impact}**")
+        lines.append("")
 
     if findings:
-        lines.append("## Data Quality Notes")
-        lines.append("")
+        lines.append("**Data Quality Notes**")
         for f in findings:
-            lines.append(f"- `{f['severity'].upper()}` {f['message']}")
+            message = f["message"].replace("Verify the denominator before publishing.",
+                                           "Denominator needs verification.")
+            lines.append(f"• {message}")
         lines.append("")
 
-    lines.append("---")
-    lines.append("")
-    lines.append("*Interpretation reflects scheduled consensus and does not constitute a trading signal.*")
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -714,6 +663,39 @@ def chunk_for_discord(text: str, limit: int = DISCORD_SAFE_LIMIT) -> list[str]:
     return [c for c in chunks if c.strip()]
 
 
+def chunk_analysis_for_discord(text: str, limit: int = DISCORD_SAFE_LIMIT) -> list[str]:
+    """Keep each event and its preceding headings together across messages.
+
+    Pathologically large blocks fall back to the general line-based splitter.
+    """
+    blocks = re.split(r"\n\s*\n", text.strip()) if text.strip() else []
+    atoms: list[str] = []
+    headings: list[str] = []
+    for block in blocks:
+        if re.fullmatch(r"\*\*[^\n]+\*\*", block):
+            headings.append(block)
+        else:
+            atoms.append("\n\n".join([*headings, block]))
+            headings = []
+    if headings:
+        atoms.append("\n\n".join(headings))
+    messages: list[str] = []
+    current = ""
+    budget = limit - 128
+    for atom in atoms:
+        trial = f"{current}\n\n{atom}" if current else atom
+        if current and discord_payload_size(trial) > budget:
+            messages.append(current)
+            current = ""
+        if discord_payload_size(atom) > budget:
+            messages.extend(chunk_for_discord(atom, limit))
+        else:
+            current = f"{current}\n\n{atom}" if current else atom
+    if current:
+        messages.append(current)
+    return messages
+
+
 def build_schedule_plain(macro_events: Sequence[MacroEvent],
                          unlock_events: Sequence[UnlockEvent]) -> str:
     """Compact plain-text schedule for chat delivery."""
@@ -724,6 +706,6 @@ def build_schedule_plain(macro_events: Sequence[MacroEvent],
 
 HEADERS = {
     "schedule": "**MAINFRAME | WEEKLY SCHEDULE**",
-    "analysis": "**MAINFRAME | FUNDAMENTAL ANALYSIS**",
-    "outlook": "**MAINFRAME | WEEKLY OUTLOOK**",
+    "analysis": "**FUNDAMENTAL ANALYSIS**",
+    "outlook": "**WEEKLY MARKET OUTLOOK**",
 }

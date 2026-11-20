@@ -35,20 +35,17 @@ Two commands, no credentials, no network:
 | Command | What it gives you |
 |---|---|
 | `run_calendar.py --show` | Every message the bot would send, printed in full with its byte size, ending in `OK` or `FAIL` against the limit. |
-| `tools/make_previews.py --all` | The same messages drawn as Discord would draw them, plus an index at `outputs/preview/PREVIEW.md`. |
+| `tools/make_previews.py --all` | Calendar, analysis and outlook previews plus a local schedule-card preview and an index at `outputs/preview/PREVIEW.md`. |
 
-The previews are rendered from the serialised payload — the exact string that
-goes into the HTTP body — so a preview that looks wrong is a payload that is
-wrong. Three real splitting bugs were found this way and none of them failed a
-test. Emoji and flags are drawn by the tool, not by the host's font setup, so
-the images look the same on any machine.
+The calendar, analysis and outlook previews are rendered from the message payloads.
+The full schedule-card preview is a local report and is not posted to Discord.
 
 ```
 outputs/preview/
-  discord_digest_<week>_1.png          message 1/2 — schedule
-  discord_digest_<week>_2.png          message 2/2 — brief
-  discord_preview_schedule_<week>_N.png full card, page N
+  discord_digest_<week>_1.png          calendar message
+  discord_preview_schedule_<week>_N.png local schedule card, page N
   discord_preview_analysis_<week>_N.png analysis, page N
+  discord_preview_outlook_<week>_N.png  outlook, page N
   PREVIEW.md                            sizes and pass/fail
 ```
 

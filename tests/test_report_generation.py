@@ -99,7 +99,9 @@ def test_analysis_doc_covers_every_unlock_and_macro_event(bundle):
     macro, unlocks, macro_an, unlock_an = bundle
     md = build_analysis_markdown(WEEK, macro_an, unlock_an, [])
     for a in unlock_an:
-        assert a.headline in md
+        assert f"{a.unlock.amount_display} {a.unlock.token_symbol}" in md
+        if a.unlock.pct_circulating is not None:
+            assert f"{a.unlock.pct_circulating:.2f}% of float" in md
     for e in macro:
         assert e.event_name in md
 
@@ -150,8 +152,8 @@ def test_outlook_contains_required_sections(bundle):
 def test_outlook_states_it_is_not_a_trading_signal(bundle):
     macro, unlocks, macro_an, unlock_an = bundle
     md = build_weekly_outlook(WEEK, macro_an, unlock_an, macro, unlocks).to_markdown("x")
-    assert "not a trading signal" in md.lower()
-    assert "price target" not in md.lower().split("not a trading signal")[0]
+    assert "Not a Financial Advice, Do Your Own Research" in md
+    assert "price target" not in md.lower()
 
 
 def test_source_manifest_is_complete_and_traceable(bundle):
@@ -194,29 +196,14 @@ def test_discord_chunking_keeps_small_text_whole():
     assert chunk_for_discord("short text", 1900) == ["short text"]
 
 
-def test_outlook_section_a_is_a_table_of_groups(bundle):
-    """The four macro groups are compared side by side, not read as prose.
-
-    A paragraph cannot be scanned for a comparison: by the fourth sentence the
-    reader has lost the first three. One row per group solves that, and each row
-    must carry the releases it covers.
-    """
+def test_outlook_section_a_uses_compact_bullets(bundle):
     macro, unlocks, macro_an, unlock_an = bundle
     outlook = build_weekly_outlook(WEEK, macro_an, unlock_an, macro, unlocks)
     md = outlook.to_markdown(week_display(WEEK))
-
-    section = md.split("## A. Macro Environment")[1].split("## B.")[0]
-    assert "| Group | Releases | Read |" in section
-
-    rows = [l for l in section.splitlines() if l.startswith("| ") and "---" not in l]
-    rows = rows[1:]                      # drop the header row
-    assert rows, "no group rows"
-    labels = [r.split("|")[1].strip() for r in rows]
-    assert set(labels) <= {"Inflation", "Labour", "Growth", "Policy"}
-    # Every row names at least one release; an empty row tells the reader nothing.
-    for row in rows:
-        cells = [c.strip() for c in row.split("|")[1:-1]]
-        assert cells[1], f"{cells[0]} row has no releases"
+    section = md.split("**A. Macro Environment**")[1].split("**B.")[0]
+    assert "|" not in section
+    for group, releases, _ in outlook.macro_groups:
+        assert f"• {group} — {releases}" in section
 
 
 def test_outlook_section_a_has_no_duplicate_group(bundle):
@@ -236,3 +223,125 @@ def test_outlook_weight_line_reports_counts_not_a_verdict(bundle):
     assert any(ch.isdigit() for ch in weight)
     for banned in ("bullish", "bearish", "good", "bad", "strong", "weak"):
         assert banned not in weight.lower()
+
+
+def test_analysis_is_a_single_plain_title_and_grouped_bullets(bundle):
+    from src.text_report import chunk_analysis_for_discord, discord_payload_size
+
+    macro, unlocks, macro_an, unlock_an = bundle
+    doc = build_analysis_markdown(WEEK, macro_an, unlock_an, [])
+    assert doc.startswith("**FUNDAMENTAL ANALYSIS**\n")
+    assert doc.count("FUNDAMENTAL ANALYSIS") == 1
+    assert "MAINFRAME | FUNDAMENTAL ANALYSIS" not in doc
+    assert "Interpretation only. Every number" not in doc
+    assert "Every unlock below changes" not in doc
+    assert "An unlock does not establish that recipients will sell." in doc
+    assert "```" not in doc and "`" not in doc and "\n>" not in doc
+    assert "**Mon 23 Nov**" in doc and "• MON" in doc
+    assert doc.count("• XPL") == 2
+    assert "no estimate published" in doc
+    assert "Impact: **Extreme**" in doc
+
+    chunks = chunk_analysis_for_discord(doc, 1900)
+    assert "\n\n".join(chunks) == doc.strip()
+    assert all(discord_payload_size(chunk) <= 1900 for chunk in chunks)
+    for chunk in chunks:
+        # Never leave a heading on its own or detach an event's fact lines.
+        import re
+        assert not re.fullmatch(r"\*\*[^\n]+\*\*", chunk.splitlines()[-1])
+        assert not chunk.startswith("  ")
+    for event in macro:
+        matching = [chunk for chunk in chunks if event.event_name in chunk]
+        assert len(matching) == 1
+        assert f"prev {event.previous or 'not published'}" in matching[0]
+
+
+def test_macro_analysis_is_grouped_into_concise_event_bullets(bundle):
+    macro, _, macro_an, _ = bundle
+    doc = build_analysis_markdown(WEEK, macro_an, [], [])
+    assert "**Macroeconomic Events**" in doc
+    for name in ("Federal Reserve", "Inflation", "Jobs", "Growth", "Housing", "Survey"):
+        assert f"**{name}**" in doc
+    assert "FED 1" not in doc and "release**" not in doc
+    assert "\n>" not in doc and "Channels:" not in doc
+    assert "The comparison that matters" not in doc
+    rows = [line for line in doc.splitlines() if line.startswith("• ")]
+    assert len(rows) == len(macro_an)
+    for a in macro_an:
+        event = a.event
+        row = next(line for line in rows if event.event_name in line)
+        assert f"prev {event.previous or 'not published'}" in row
+        assert (f"est {event.forecast}" if event.forecast else "no estimate published") in row
+        assert f"Impact: **{a.impact.removesuffix(' — no consensus')}**" in row
+        if event.time_known:
+            assert f"{event.time_wib} WIB" in row
+        assert a.confidence not in row and event.provenance.data_quality not in row
+
+    # Each dated heading directly precedes the first bullet in its group.
+    lines = doc.splitlines()
+    import re
+    for i, line in enumerate(lines):
+        if re.fullmatch(r"\*\*[A-Za-z]{3} \d{1,2} [A-Za-z]{3}\*\*", line):
+            assert lines[i + 1].startswith("• ")
+
+
+def test_outlook_is_compact_without_repeated_title_or_tables(bundle):
+    from src.text_report import chunk_analysis_for_discord, discord_payload_size
+
+    macro, unlocks, macro_an, unlock_an = bundle
+    md = build_weekly_outlook(WEEK, macro_an, unlock_an, macro, unlocks).to_markdown("ignored")
+    assert md.startswith("**WEEKLY MARKET OUTLOOK**\n")
+    assert md.count("WEEKLY MARKET OUTLOOK") == 1
+    assert "MAINFRAME |" not in md and WEEK.label not in md
+    assert "|" not in md and "```" not in md and "`" not in md
+    assert "\n>" not in md and "\n---" not in md and "\n\n\n" not in md
+    assert "Not a Financial Advice, Do Your Own Research" in md
+    assert "$279.1M" in md and "144.65% of float" in md
+    assert "Unlocks do not prove recipients will sell." in md
+    assert "Below prior:" in md and "Above prior:" in md
+    assert "A prior reading is not a consensus forecast." in md
+    assert "Wed 25 Nov 20:30 WIB" in md and "Thu 26 Nov 02:00 WIB" in md
+    assert "Busiest day: Wed 25 Nov · 8 scheduled events" in md
+    chunks = chunk_analysis_for_discord(md, 1900)
+    assert "\n\n".join(chunks) == md.strip()
+    assert all(discord_payload_size(c) <= 1900 for c in chunks)
+
+
+def test_outlook_uses_actual_benchmarks_and_handles_missing_data(bundle):
+    import copy
+    from src.fundamental_analysis import analyze_macro_event
+
+    macro, unlocks, _, _ = bundle
+    inflation = next(copy.deepcopy(e) for e in macro if "Core PCE" in e.short_name)
+    inflation.forecast = "2.8%"
+    scenarios = build_weekly_outlook(WEEK, [analyze_macro_event(inflation)], [],
+                                     [inflation], []).to_markdown("ignored")
+    assert "Below consensus:" in scenarios and "Above consensus:" in scenarios
+    assert "Below prior:" not in scenarios
+    inflation.forecast = None
+    inflation.previous = None
+    scenarios = build_weekly_outlook(WEEK, [analyze_macro_event(inflation)], [],
+                                     [inflation], []).to_markdown("ignored")
+    assert "No consensus or prior reading is available" in scenarios
+    assert "Below prior:" not in scenarios and "Below consensus:" not in scenarios
+
+    partial = [copy.deepcopy(u) for u in unlocks[:2]]
+    partial[0].usd_value = None
+    partial_outlook = build_weekly_outlook(WEEK, [], [], [], partial).to_markdown("ignored")
+    assert "known values at retrieval-date marks" in partial_outlook
+    assert "total at retrieval-date marks" not in partial_outlook
+
+
+def test_outlook_thanksgiving_is_derived_from_reporting_year():
+    future = week_from_monday(date(2027, 11, 22))
+    outlook = build_weekly_outlook(future, [], [], [], []).to_markdown("ignored")
+    assert "US Thanksgiving: Thu 25 Nov" in outlook
+    assert "Thu 26 Nov" not in outlook
+    assert "No unlocks scheduled." in outlook
+
+
+def test_outlook_macro_summary_includes_housing_and_survey(bundle):
+    macro, unlocks, macro_an, unlock_an = bundle
+    md = build_weekly_outlook(WEEK, macro_an, unlock_an, macro, unlocks).to_markdown("ignored")
+    assert "• Housing — New Home Sales" in md
+    assert "• Survey — CB Confidence" in md

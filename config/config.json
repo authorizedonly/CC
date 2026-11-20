@@ -32,7 +32,6 @@
     "channel_id_env": "DISCORD_CHANNEL_ID",
     "channel_id": null,
     "post_image": true,
-    "post_schedule": true,
     "post_digest": true,
     "post_analysis": true,
     "post_outlook": true,

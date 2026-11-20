@@ -274,15 +274,18 @@ def to_lines(messages: list[str], light: bool = False) -> list[Line]:
 
 
 def render(messages: list[str], title: str, out: Path, label: str,
-           light: bool = False) -> list[Path]:
+           light: bool = False, max_lines: int = MAX_LINES_PER_IMAGE) -> list[Path]:
     """Draw each message group as one image in Discord's dark theme."""
     lines = to_lines(messages, light=light)
+    # The separator after the final message must not create a blank extra page.
+    while lines and not lines[-1][0]:
+        lines.pop()
 
     pages: list[list[Line]] = []
     page: list[Line] = []
     for line in lines:
         page.append(line)
-        if len(page) >= MAX_LINES_PER_IMAGE:
+        if len(page) >= max_lines:
             pages.append(page)
             page = []
     if page:
@@ -357,7 +360,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--all", action="store_true", help="also render analysis + outlook")
     ap.add_argument("--digest", action="store_true",
-                    help="render the two short messages posted before the card")
+                    help="render the calendar message posted to Discord")
     args = ap.parse_args()
 
     from src.config import Config
@@ -378,14 +381,14 @@ def main() -> int:
     chunks = split_schedule_for_discord(ansi, 1900, fence_lang="ansi")
     made = render(chunks, "MAINFRAME · CRYPTO CALENDAR",
                   out_dir / f"discord_preview_schedule_{stamp}.png",
-                  f"{week.week_profile_label} · as posted to Discord")
+                  f"{week.week_profile_label} · local report only")
 
     if args.all:
         analysis = build_analysis_markdown(
             week, assets["macro_analyses"], assets["unlock_analyses"], assets["findings"])
-        from src.text_report import chunk_for_discord
-        made += render(chunk_for_discord(analysis, 1900),
-                       "MAINFRAME · FUNDAMENTAL ANALYSIS",
+        from src.text_report import chunk_analysis_for_discord
+        made += render(chunk_analysis_for_discord(analysis, 1900),
+                       "DISCORD PREVIEW · ANALYSIS",
                        out_dir / f"discord_preview_analysis_{stamp}.png",
                        f"{week.week_profile_label} · as posted to Discord")
 
@@ -393,8 +396,8 @@ def main() -> int:
         from src.digest import build_digest
         msgs = build_digest(week, assets["macro_events"], assets["unlock_events"],
                             assets["macro_analyses"], assets["unlock_analyses"])
-        for i, msg in enumerate(msgs, 1):
-            made += render([msg], f"MAINFRAME · DIGEST {i}/2",
+        for i, msg in enumerate(msgs[:1], 1):
+            made += render([msg], "MAINFRAME · CALENDAR",
                            out_dir / f"discord_digest_{stamp}_{i}.png",
                            f"{len(msg)} characters · limit 1800")
 

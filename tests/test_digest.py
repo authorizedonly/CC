@@ -322,8 +322,10 @@ def test_show_prints_every_message_with_its_size(capsys, week):
     printed = capsys.readouterr().out
     assert "DISCORD PAYLOAD" in printed
     assert "Nothing was sent" in printed
-    # The digest messages appear verbatim, not as a summary of them.
-    assert "WEEKLY SCHEDULE" in printed
+    # Only the calendar digest is posted; the brief and old card are omitted.
+    assert "CRYPTO CALENDAR**" in printed
+    assert "WEEKLY SCHEDULE" not in printed
+    assert "WEEK 4 BRIEF" not in printed
     assert "largest payload:" in printed
     assert "OK" in printed.split("largest payload:")[-1]
 
@@ -346,3 +348,13 @@ def test_make_previews_writes_the_index_and_the_images(tmp_path, week):
     assert "under limit" in index
     # Sizes are stated in the index so a bad run is visible without opening images.
     assert re.search(r"digest 1 .* chars", index)
+
+
+def test_preview_does_not_create_blank_last_page(tmp_path, monkeypatch):
+    from tools import preview_discord as preview
+
+    visible = ([('Event', preview.TEXT, False)], 0)
+    monkeypatch.setattr(preview, 'to_lines', lambda messages, light=False:
+                        [visible] * preview.MAX_LINES_PER_IMAGE + [([], 0)])
+    paths = preview.render(['payload'], 'Preview', tmp_path / 'preview.png', 'test')
+    assert paths == [tmp_path / 'preview.png']

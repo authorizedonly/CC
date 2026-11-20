@@ -7,17 +7,15 @@
 
 Everything lands in `outputs/preview/`:
 
-    discord_digest_<week>_1.png        message 1/2 — the schedule
-    discord_digest_<week>_2.png        message 2/2 — the brief
+    discord_digest_<week>_1.png        Discord calendar message
     discord_preview_schedule_<week>.png the full ANSI card, page n of N
     discord_preview_analysis_<week>.png the analysis document, page n of N
+    discord_preview_outlook_<week>.png  the outlook, page n of N
     MAINFRAME_*.png                     the real uploadable card
     PREVIEW.md                          an index with sizes and checks
 
-The previews are drawn from the exact strings the publisher sends, not from a
-mock-up, so a preview that looks wrong is a payload that is wrong. That is the
-whole point of the tool: three real splitting bugs were found this way and none
-of them failed a test.
+The calendar and analysis previews use the publisher’s payload strings.
+The full schedule card is retained as a local report preview, not posted.
 """
 
 from __future__ import annotations
@@ -43,7 +41,7 @@ def main() -> int:
     import run_calendar
     from src.config import Config
     from src.digest import MESSAGE_LIMIT, build_digest
-    from src.text_report import (chunk_for_discord, discord_payload_size,
+    from src.text_report import (chunk_analysis_for_discord, discord_payload_size,
                                  split_schedule_for_discord)
     from src.timezone_handler import resolve_week
     from tools.preview_discord import render, render_light
@@ -65,9 +63,9 @@ def main() -> int:
     made: list[Path] = []
     checks: list[tuple[str, str]] = []
 
-    # 1 — the two short messages, which is what a reader opens first.
-    for i, msg in enumerate(digest, 1):
-        pages = render([msg], f"MAINFRAME · DIGEST {i}/2",
+    # 1 — only the calendar digest is sent to Discord.
+    for i, msg in enumerate(digest[:1], 1):
+        pages = render([msg], "MAINFRAME · CALENDAR",
                        out_dir / f"discord_digest_{stamp}_{i}.png",
                        f"{len(msg)} characters · limit {MESSAGE_LIMIT}")
         made += pages
@@ -75,12 +73,12 @@ def main() -> int:
         checks.append((f"digest {i}", f"{len(msg)} chars · "
                                       f"{'under' if ok else 'OVER'} limit {MESSAGE_LIMIT}"))
 
-    # 2 — the full card, coloured.
+    # 2 — the full card is a local report, no longer posted to Discord.
     ansi = outputs["schedule_ansi"]
     chunks = split_schedule_for_discord(ansi, 1900, fence_lang="ansi")
     made += render(chunks, "MAINFRAME · CRYPTO CALENDAR",
                    out_dir / f"discord_preview_schedule_{stamp}.png",
-                   f"{week.week_profile_label} · as posted to Discord")
+                   f"{week.week_profile_label} · local report only")
     worst = max(discord_payload_size(c) for c in chunks)
     checks.append(("schedule card", f"{len(chunks)} messages · "
                                     f"largest {worst} bytes · {'OK' if worst <= 1900 else 'OVER'}"))
@@ -88,23 +86,29 @@ def main() -> int:
     # The same payload on the light theme. A colour that fails there fails for
     # every reader on a light client, and no assertion in the test suite would
     # notice, because the payload is byte-identical either way.
-    made += render_light(chunks[:2], "MAINFRAME · LIGHT THEME CHECK",
+    made += render_light(digest[:1], "MAINFRAME · LIGHT THEME CHECK",
                          out_dir / f"discord_light_check_{stamp}.png",
                          "the same payload, drawn on Discord's light theme")
 
     if args.all:
-        made += render(chunk_for_discord("**MAINFRAME | FUNDAMENTAL ANALYSIS**\n"
-                                        + outputs["analysis"], 1900),
-                       "MAINFRAME · FUNDAMENTAL ANALYSIS",
+        made += render(chunk_analysis_for_discord(outputs["analysis"], 1900),
+                       "DISCORD PREVIEW · ANALYSIS",
                        out_dir / f"discord_preview_analysis_{stamp}.png",
                        f"{week.week_profile_label} · as posted to Discord")
+        outlook_chunks = chunk_analysis_for_discord(outputs["outlook"], 1900)
+        made += render(outlook_chunks, "DISCORD PREVIEW · OUTLOOK",
+                       out_dir / f"discord_preview_outlook_{stamp}.png",
+                       f"{week.week_profile_label} · as posted to Discord", max_lines=100)
+        worst_outlook = max((discord_payload_size(c) for c in outlook_chunks), default=0)
+        checks.append(("outlook", f"{len(outlook_chunks)} messages · largest "
+                                  f"{worst_outlook} bytes · {'OK' if worst_outlook <= 1900 else 'OVER'}"))
 
     # 3 — the index.
     index = [
         f"# Preview set — {week.label}",
         "",
-        f"Generated from the same code path the bot runs. Nothing here was drawn "
-        f"by hand: every image is the serialised message, rendered.",
+        "Calendar, analysis and outlook previews use Discord payloads. The full schedule "
+        "card is a local report preview and is not posted.",
         "",
         "## Sizes",
         "",
