@@ -4,7 +4,7 @@ Two paths, in order of preference:
   1. Channel send via bot token (DISCORD_BOT_TOKEN + DISCORD_CHANNEL_ID)
   2. Channel webhook (MAINFRAME_DISCORD_WEBHOOK)
 
-Both use Discord's REST API v10 with multipart upload for the PNG. Credentials
+Both use Discord's REST API v10 for text and a final PNG attachment. Credentials
 are read from the environment only. They are never written to disk, never
 included in the manifest, and never logged — error messages are scrubbed of
 URLs and tokens before they are surfaced.
@@ -188,6 +188,9 @@ class DiscordPublisher:
         if not enabled:
             return PublishResult(attempted=False, ok=True,
                                  skipped_reason="Publishing disabled (--publish not passed or auto_post=false)")
+        if not self.cfg.get("discord.post_digest", True):
+            return PublishResult(attempted=False, ok=True,
+                                 skipped_reason="Discord calendar posting is disabled")
         if self.transport() == "none":
             return PublishResult(
                 attempted=False, ok=False, skipped_reason=(
@@ -195,32 +198,29 @@ class DiscordPublisher:
                     "(or MAINFRAME_DISCORD_WEBHOOK) in the environment, and set discord.auto_post=true.")
             )
 
+        if not digest or not digest[0].strip():
+            return PublishResult(attempted=False, ok=False,
+                                 skipped_reason="Discord calendar payload is missing")
+
+        post_image = bool(self.cfg.get("discord.post_image", True))
+        if post_image and (not image_path or not image_path.is_file()):
+            return PublishResult(attempted=False, ok=False,
+                                 skipped_reason="Calendar image is missing; nothing was sent")
+
         result = PublishResult(attempted=True, ok=False, transport=self.transport())
         try:
-            if image_path and self.cfg.get("discord.post_image", True) and image_path.exists():
-                self._send_image(image_path, "")
+            # Text first; the PNG is a separate, uncaptioned attachment last.
+            # Full analysis and outlook remain local even with legacy settings.
+            for message in digest:
+                for chunk in chunk_analysis_for_discord(message, self.max_chars):
+                    self._send_text(chunk)
+                    result.messages_sent += 1
+                    time.sleep(self.delay)
+
+            if post_image:
+                self._send_image(image_path, "")  # type: ignore[arg-type]
                 result.image_uploaded = True
                 result.messages_sent += 1
-                time.sleep(self.delay)
-
-            # Only the grouped calendar is posted; the brief and the older
-            # detailed schedule remain available for local reporting.
-            if digest and self.cfg.get("discord.post_digest", True):
-                self._send_text(digest[0])
-                result.messages_sent += 1
-                time.sleep(self.delay)
-
-            if self.cfg.get("discord.post_analysis", True):
-                for chunk in chunk_analysis_for_discord(analysis_md, self.max_chars):
-                    self._send_text(chunk)
-                    result.messages_sent += 1
-                    time.sleep(self.delay)
-
-            if self.cfg.get("discord.post_outlook", True):
-                for chunk in chunk_analysis_for_discord(outlook_md, self.max_chars):
-                    self._send_text(chunk)
-                    result.messages_sent += 1
-                    time.sleep(self.delay)
 
             result.ok = True
         except Exception as exc:  # noqa: BLE001 - surfaced, not swallowed

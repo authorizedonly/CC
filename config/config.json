@@ -31,10 +31,8 @@
     "bot_token_env": "DISCORD_BOT_TOKEN",
     "channel_id_env": "DISCORD_CHANNEL_ID",
     "channel_id": null,
-    "post_image": true,
     "post_digest": true,
-    "post_analysis": true,
-    "post_outlook": true,
+    "post_image": true,
     "max_message_chars": 1900,
     "inter_message_delay_seconds": 1.2,
     "use_ansi": true

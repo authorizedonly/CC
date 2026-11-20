@@ -116,8 +116,7 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     schedule_ansi = build_schedule_ansi(week, assets["macro_events"], assets["unlock_events"])
     analysis_md = build_analysis_markdown(week, assets["macro_analyses"],
                                           assets["unlock_analyses"], assets["findings"])
-    # Two short messages for Discord: the schedule, then the brief. Built from the
-    # same events as the card above, so the two can never quote different numbers.
+    # Discord gets the calendar and, only when useful, a short contextual note.
     digest = build_digest(week, assets["macro_events"], assets["unlock_events"],
                           assets["macro_analyses"], assets["unlock_analyses"])
     outlook_md = assets["outlook"].to_markdown(week_display(week))
@@ -242,7 +241,8 @@ def print_discord_payload(outputs: dict, cfg) -> None:
     """Show the exact messages the publisher would send, and their sizes.
 
     Print the same text payloads sent to Discord and flag oversized messages.
-    The optional image is uploaded without a text caption.
+    An uncaptioned calendar PNG follows the text when image posting is enabled.
+    Analysis and outlook are local outputs.
     """
     from src.text_report import chunk_analysis_for_discord, discord_payload_size
 
@@ -250,25 +250,27 @@ def print_discord_payload(outputs: dict, cfg) -> None:
     messages: list[tuple[str, str]] = []
     digest = outputs.get("digest") or []
     if digest and cfg.get("discord.post_digest", True):
-        messages.append(("calendar", digest[0]))
-    if cfg.get("discord.post_analysis", True):
-        for msg in chunk_analysis_for_discord(outputs.get("analysis", ""), limit):
-            messages.append(("analysis", msg))
-    if cfg.get("discord.post_outlook", True):
-        for msg in chunk_analysis_for_discord(outputs.get("outlook", ""), limit):
-            messages.append(("outlook", msg))
+        for index, text in enumerate(digest):
+            for msg in chunk_analysis_for_discord(text, limit):
+                messages.append(("calendar" if index == 0 else "notes", msg))
 
     print()
     print("=" * 78)
-    print(f"DISCORD PAYLOAD — {len(messages)} message(s). Nothing was sent.")
+    image_planned = bool(digest and cfg.get("discord.post_digest", True)
+                         and cfg.get("discord.post_image", True))
+    total = len(messages) + int(image_planned)
+    print(f"DISCORD PAYLOAD — {total} message(s). Nothing was sent.")
     print("=" * 78)
     worst = 0
     for n, (kind, msg) in enumerate(messages, 1):
         size = discord_payload_size(msg)
         worst = max(worst, size)
         flag = "  <-- TOO LARGE" if size > limit else ""
-        print(f"\n----- [{n}/{len(messages)}] {kind} · {size} bytes{flag} -----")
+        print(f"\n----- [{n}/{total}] {kind} · {size} bytes{flag} -----")
         print(msg)
+    if image_planned:
+        print(f"\n----- [{total}/{total}] image · PNG attachment -----")
+        print("Calendar image, without a caption (not rendered in this text preview).")
     print()
     print("=" * 78)
     print(f"largest payload: {worst} bytes · limit {limit} · "
@@ -295,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="print every Discord message exactly as it would be sent, "
                              "with its size, then exit (no webhook, no network)")
     parser.add_argument("--publish", action="store_true",
-                        help="send image + messages to Discord (requires auto_post=true and credentials)")
+                        help="send calendar, optional notes and image to Discord (requires auto_post=true and credentials)")
     parser.add_argument("--config", default=None, help="path to an alternative config.json")
     parser.add_argument("--status", action="store_true",
                         help="print provider/discord configuration status and exit")
@@ -327,7 +329,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         assets = build_assets_for_week(cfg, week, refresh=args.refresh_data,
-                                      offline=args.offline)
+                                      offline=args.offline or args.show or args.dry_run)
     except Exception as exc:  # noqa: BLE001
         if args.verbose if hasattr(args, "verbose") else False:
             traceback.print_exc()
@@ -341,10 +343,10 @@ def main(argv: list[str] | None = None) -> int:
     outputs = write_outputs(cfg, week, assets, dry_run=args.dry_run)
 
     publish_result = {"status": "not attempted", "detail": None}
-    if args.publish and args.dry_run:
-        # A dry run must never touch the network: that is what "dry" means.
+    if args.publish and (args.dry_run or args.show):
+        # Preview modes must never send a message, even if --publish is present.
         publish_result = {"status": "skipped",
-                          "detail": "--dry-run given, so nothing was sent to Discord"}
+                          "detail": "--dry-run or --show given, so nothing was sent to Discord"}
     elif args.publish and hard_errors:
         # Refuse to publish a calendar that failed validation rather than posting
         # numbers we already know are inconsistent.
@@ -360,6 +362,8 @@ def main(argv: list[str] | None = None) -> int:
         if not enabled:
             publish_result = {"status": "skipped",
                               "detail": "discord.auto_post is false in config/config.json"}
+        elif res.ok and not res.attempted:
+            publish_result = {"status": "skipped", "detail": res.skipped_reason}
         elif res.ok:
             publish_result = {"status": "published",
                               "detail": f"{res.messages_sent} message(s), image={res.image_uploaded}"}
@@ -377,7 +381,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.show:
         print_discord_payload(outputs, cfg)
 
-    if args.preview or args.dry_run:
+    if args.preview or (args.dry_run and not args.show):
         print()
         print(outputs["schedule"])
         print(outputs["analysis"])
