@@ -158,6 +158,102 @@ def _analyses_by_event(analyses: Sequence[MacroAnalysis]) -> dict[str, MacroAnal
 
 
 # -- message one -------------------------------------------------------------
+#: Time column width. Fixed for the whole digest so every day block starts the
+#: name column in the same place; a per-day width would make the week a
+#: staircase.
+TIME_W = 6
+
+#: Ceiling for the name column. The column itself sizes to the longest name in
+#: the message (see `_render_rows`), so long release names are never truncated;
+#: this cap only stops one absurd name from pushing the numbers off a phone.
+NAME_MAX_W = 24
+
+#: One glossary line per concept, not one hint per row. `no est` replaced
+#: `Est —` because an em dash reads as missing data; the release simply has no
+#: published estimate, which is a different fact and deserves to be named.
+SCHEDULE_FOOTNOTE = ("no est = nothing published · x vol = value ÷ daily volume · "
+                     "! = unlock above 100% of float")
+
+#: Region abbreviations that already identify the issuing area. ``EU EA
+#: Composite PMI`` was the first draft: the code and the abbreviation print the
+#: same fact twice, and the pair pushed the name column four characters wider
+#: for every row in the message.
+REGION_PREFIX = {"US": ("US ",), "EU": ("EA ", "EU "), "UK": ("UK ",), "JP": ("JP ",)}
+
+
+def _schedule_header(week: Week, unlocks: int, macros: int) -> list[str]:
+    """Three lines: what the week is, its days, then what is in it.
+
+    The week is named by month and by its position inside that month, because
+    ``W48`` is an ISO artefact — a reader cannot check it against a calendar,
+    and it carries no meaning without the year. ``NOVEMBER 2026 · WEEK 4`` is
+    verifiable at a glance. No ``###`` heading: an embed already has a title,
+    so a markdown heading above it is one more line of chrome, not structure.
+    """
+    return [
+        f"**MAINFRAME · WEEKLY SCHEDULE**  ·  `WIB (UTC+7)`",
+        f"`{week.month_name} · WEEK {week.week_of_month}` · "
+        f"`{week.monday:%d}–{week.sunday:%d} {week.sunday:%b}` · "
+        f"`{unlocks} unlocks · {macros} macro`",
+    ]
+
+
+def _unlock_row(group: dict) -> tuple[str, str, str]:
+    """``TBA  MON  unlock  $236.82M · 144.65% of float · 14.5x vol`` as columns.
+
+    The word ``unlock`` replaces the ``[ULK]`` tag and the globe emoji: the tag
+    needed a legend, and the globe was identical on every row, which is another
+    way of saying it carried nothing. What remains are the three things a
+    reader triages a supply event on — when, which token, how big.
+    """
+    mult = _volume_multiple(group)
+    mult_s = f" · {mult:.1f}x vol" if mult is not None else ""
+    # ASCII, not ⚠️: the emoji renders as a tofu box in any monospace font that
+    # ships without an emoji face, and it drags the row's alignment with it.
+    mark = " !" if _tier(group) == "Extreme" else ""
+    body = (f"unlock  {_fmt_usd(group['usd'])} · {_fmt_pct(group['pct'])} of float"
+            f"{mult_s}{mark}")
+    return group["time"], group["token"], body
+
+
+def _macro_row(ev: MacroEvent) -> tuple[str, str, str]:
+    """``20:30  US Core PCE  no est · prev 3.1%`` as columns.
+
+    The country code is folded into the release name rather than printed as a
+    separate ``🇺🇸 [US]`` prefix. Two tags for one fact, in front of every row,
+    was the largest single source of visual noise in this block — and several
+    release names already begin with the code ("US Core PCE"), which is how
+    "US US Core PCE" happened the first time this was written.
+    """
+    stamp = "TBA" if not ev.time_known else ev.time_wib
+    name = ev.short_name
+    prefixes = REGION_PREFIX.get((ev.country_code or "").upper(),
+                                 (f"{(ev.country_code or '').upper()} ",))
+    if ev.country_code and not name.upper().startswith(prefixes):
+        name = f"{ev.country_code} {name}"
+    if ev.forecast in (None, "") and ev.previous in (None, ""):
+        body = "qualitative"
+    elif ev.forecast in (None, ""):
+        body = f"no est · prev {ev.previous or '—'}"
+    else:
+        body = f"est {ev.forecast} · prev {ev.previous or '—'}"
+    return stamp, name, body
+
+
+def _render_rows(rows: list[tuple[str, str, str]]) -> list[str]:
+    """Pad the name column to the longest name in the message, capped.
+
+    A fixed width either clips a long release name or leaves a canyon of spaces
+    under the short ones; both were visible in the first draft. Sizing the
+    column to the content keeps rows aligned without truncating a single name.
+    """
+    if not rows:
+        return []
+    width = min(max(len(name) for _, name, _ in rows), NAME_MAX_W)
+    return [f"• {stamp:<{TIME_W}}{name:<{width}}  {body}"
+            for stamp, name, body in rows]
+
+
 def build_schedule_message(week: Week,
                            macro_events: Sequence[MacroEvent],
                            unlock_events: Sequence[UnlockEvent]) -> str:
@@ -168,12 +264,14 @@ def build_schedule_message(week: Week,
     for un in unlock_events:
         by_day_unlock.setdefault(un.unlock_date_wib, []).append(un)
 
-    lines = [
-        f"### MAINFRAME · WEEKLY SCHEDULE (W{week.iso_week})",
-        f"`{week.monday:%d}–{week.sunday:%d} {week.sunday:%b} {week.sunday:%Y}` · "
-        f"`WIB (UTC+7)` · `{len(unlock_events)} unlocks` · `{len(macro_events)} macro`",
-    ]
+    per_day = {d: len(by_day_macro.get(d, [])) + len(by_day_unlock.get(d, []))
+               for d in (day.isoformat() for day in week.days())}
+    busiest = max(per_day.values(), default=0)
 
+    # Every day's rows are collected before any of them is printed: the name
+    # column has to be one width for the whole message, or each day block starts
+    # its numbers in a different place and the week reads as a zigzag.
+    blocks: list[tuple[str, list[tuple[str, str, str]]]] = []
     for day in week.days():
         iso = day.isoformat()
         macros = sorted(by_day_macro.get(iso, []), key=lambda e: e.sort_key)
@@ -182,40 +280,28 @@ def build_schedule_message(week: Week,
         if not (macros or unlocks):
             continue
 
-        lines.append("")
-        lines.append(f"**{day:%a, %d %b}**")
-
+        count = len(macros) + len(unlocks)
+        # The densest day is named once, on its own heading, instead of being
+        # described again in a closing sentence further down.
+        note = " · densest day" if count == busiest and count >= 4 else ""
         # Unlocks first: supply events are the reason a reader opens this for a
         # specific token, and they are the shorter list.
-        for g in merge_twin_tranches(unlocks):
-            mult = _volume_multiple(g)
-            mult_s = f" · `{mult:.1f}x` vol" if mult is not None else ""
-            tier = _tier(g)
-            mark = " ⚠️" if tier == "Extreme" else ""
-            lines.append(
-                f"• `{g['time']:<5}` {flag_of('')} `[ULK]` **{g['token']}** — "
-                f"`{_fmt_usd(g['usd'])}` (`{_fmt_pct(g['pct'])}` float{mult_s}){mark}"
-            )
+        rows = [_unlock_row(g) for g in merge_twin_tranches(unlocks)]
+        rows += [_macro_row(ev) for ev in macros]
+        blocks.append((f"**{day:%a %d %b}**{note}", rows))
 
-        for ev in macros:
-            est = f"`{ev.forecast}`" if ev.forecast not in (None, "") else "`—`"
-            prev = f"`{ev.previous}`" if ev.previous not in (None, "") else "`—`"
-            stamp = "TBA" if not ev.time_known else ev.time_wib
-            if ev.forecast in (None, "") and ev.previous in (None, ""):
-                # A qualitative release has no numbers to compare; printing
-                # "Est — (Prev —)" reads as missing data rather than as a survey.
-                lines.append(
-                    f"• `{stamp:<5}` {flag_of(ev.country_code)} "
-                    f"`[{ev.country_code}]` **{ev.short_name}** — qualitative"
-                )
-            else:
-                lines.append(
-                    f"• `{stamp:<5}` {flag_of(ev.country_code)} "
-                    f"`[{ev.country_code}]` **{ev.short_name}** — Est {est} (Prev {prev})"
-                )
+    all_rows = [row for _, rows in blocks for row in rows]
+    rendered = _render_rows(all_rows)  # one width for the whole message
+    lines = _schedule_header(week, len(unlock_events), len(macro_events))
+    cursor = 0
+    for heading, rows in blocks:
+        lines.append("")
+        lines.append(heading)
+        lines.extend(rendered[cursor:cursor + len(rows)])
+        cursor += len(rows)
 
     lines.append("")
-    lines.append("`⚠️ = >100% of float · full card in the pinned image`")
+    lines.append(f"`{SCHEDULE_FOOTNOTE}`")
     return _fit_message("\n".join(lines))
 
 
@@ -229,7 +315,7 @@ def build_brief_message(week: Week,
 
     no_estimate = [e for e in macro_events if e.forecast in (None, "")]
     lines = [
-        f"### MAINFRAME · W{week.iso_week} BRIEF",
+        f"**MAINFRAME · WEEK {week.week_of_month} BRIEF**  ·  `{week.month_name}`",
         "_Interpretation only · not a trading signal_",
         "",
     ]
@@ -270,9 +356,11 @@ def build_brief_message(week: Week,
                 trimmed.append(f"{direction} → {_short(channel)}")
             else:
                 trimmed.append(_short(part))
+        # No flag emoji mid-sentence: it forced a line break on mobile and left
+        # the sentence starting with a picture.
         lines.extend([
             "",
-            f"**Transmission.** {flag_of(best[2])} " + "; ".join(trimmed) + ". "
+            f"**Transmission.** " + "; ".join(trimmed) + ". "
             f"A cooler print lowers yields and the dollar; a hotter print raises them.",
         ])
 
@@ -282,25 +370,24 @@ def build_brief_message(week: Week,
         top = groups[0]
         rest = len(groups) - 1
         mult = _volume_multiple(top)
-        mult_s = f" · `{mult:.1f}x` vol" if mult is not None else ""
+        mult_s = f" · {mult:.1f}x vol" if mult is not None else ""
         lines.extend([
             "",
             f"**Supply.** Largest single event is **{top['token']}** "
-            f"`{_fmt_usd(top['usd'])}` = `{_fmt_pct(top['pct'])}` of float"
+            f"{_fmt_usd(top['usd'])} = {_fmt_pct(top['pct'])} of float"
             f"{mult_s}, isolated to that token's own cap table"
             + (f"; {rest} smaller events the same week." if rest else "."),
         ])
 
     # 4 — what to watch, chosen by size and spread, never by predicted outcome.
     if macro_events:
-        big = sorted(macro_events, key=lambda e: e.sort_key)
         busiest = max(week.days(),
                       key=lambda d: sum(1 for e in macro_events if e.date_wib == d.isoformat()))
         count = sum(1 for e in macro_events if e.date_wib == busiest.isoformat())
         if count >= 2:
             lines.extend([
                 "",
-                f"**Watch.** {flag_of('US')} {busiest:%a %d %b} carries {count} releases, "
+                f"**Watch.** {busiest:%a %d %b} carries {count} releases, "
                 f"the densest day of the week; a thinner book around it widens the move "
                 f"on each print.",
             ])

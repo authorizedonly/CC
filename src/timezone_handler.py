@@ -124,19 +124,75 @@ class Week:
         return f"{self.monday:%Y-%m-%d}_to_{self.sunday:%Y-%m-%d}"
 
     @property
-    def month_label(self) -> str:
-        """Month + year label derived from the reporting week itself.
+    def month_anchor(self) -> date:
+        """The day that names this week's month.
 
-        A week that straddles two months is labelled by the month containing
-        most of its days (Thursday is used as the anchor since it always sits
-        inside an ISO week's majority).
+        Thursday, because it is the day every week must contain at least four
+        of, so it is the day that decides which month owns the week.
         """
-        anchor = self.monday + timedelta(days=3)
+        return self.monday + timedelta(days=3)
+
+    @property
+    def month_label(self) -> str:
+        """Short month + year, e.g. ``NOV 2026``."""
+        anchor = self.month_anchor
         return f"{anchor:%b} {anchor:%Y}".upper()
 
     @property
+    def month_name(self) -> str:
+        """Full month + year, e.g. ``NOVEMBER 2026``.
+
+        The digest uses the full name because it carries the reader's first
+        orientation — which month is this — and an abbreviation spends the same
+        space on three capitals that mean nothing to a non-native reader.
+        """
+        anchor = self.month_anchor
+        return f"{anchor:%B} {anchor:%Y}".upper()
+
+    @property
+    def week_of_month(self) -> int:
+        """Which week of its own month this week is, counted in seven-date blocks.
+
+        ``1`` for the week holding the 1st, ``2`` for the week holding the 8th,
+        and so on. The number is taken from ``month_anchor`` — the same day that
+        names the month — so the two can never disagree.
+
+        Counting from the Monday instead would label 30 Nov – 6 Dec as
+        ``DEC 2026 · WEEK 5``, a fifth week of a month whose 1st falls inside
+        that week, and would then jump back to ``WEEK 1`` the following Sunday.
+        One rule for both the name and the number keeps the series monotone.
+        """
+        return (self.month_anchor.day - 1) // 7 + 1
+
+    @property
+    def month_span(self) -> str:
+        """The month(s) this week touches, e.g. ``NOV 2026`` or ``NOV–DEC 2026``.
+
+        A week that ends in a different month says so, because ``NOV 2026 ·
+        WEEK 5`` for a week that finishes on 6 December would hide half of what
+        the reader is looking at. The month named first is the one that owns the
+        week, so the week number always belongs to the name in front of it.
+        """
+        end = self.sunday
+        if end.month == self.month_anchor.month and end.year == self.month_anchor.year:
+            return self.month_label
+        if end.year == self.month_anchor.year:
+            return f"{self.month_anchor:%b}–{end:%b} {end:%Y}".upper()
+        return f"{self.month_anchor:%b %Y}–{end:%b %Y}".upper()
+
+    @property
+    def week_profile_label(self) -> str:
+        """Month, week-of-month number and the straddle note, in one string.
+
+        ``NOV 2026 · WEEK 4`` normally; ``NOV–DEC 2026 · WEEK 5`` when the week
+        runs past the month's last day.
+        """
+        return f"{self.month_span} · WEEK {self.week_of_month}"
+
+    @property
     def display_title(self) -> str:
-        return f"{self.month_label} | W{self.iso_week}"
+        """Compact title for the card header: ``NOV 2026 · WEEK 4``."""
+        return self.week_profile_label
 
     def days(self) -> list[date]:
         return [self.monday + timedelta(days=i) for i in range(7)]

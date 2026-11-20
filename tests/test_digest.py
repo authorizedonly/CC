@@ -81,9 +81,9 @@ def test_no_long_rule_characters_in_the_digest(assets, week):
 
 
 def test_digest_uses_discord_markdown(assets, week):
-    """Headings and bold, not a monospace fence: the digest has to reflow."""
+    """Bold and code, not a monospace fence: the digest has to reflow."""
     schedule, brief = _digest(assets, week)
-    assert schedule.startswith("### ")
+    assert schedule.startswith("**MAINFRAME")
     assert "```" not in schedule
     assert "**" in schedule and "`" in schedule
 
@@ -162,6 +162,99 @@ def test_brief_does_not_restate_no_consensus_per_row(assets, week):
     """The count is stated once as a sentence, not stamped on every release."""
     _, brief = _digest(assets, week)
     assert brief.lower().count("no consensus") <= 1
+
+
+# -- the layout the reader complained about ----------------------------------
+def test_schedule_names_the_month_and_the_week_of_that_month(assets, week):
+    """`W48` cannot be checked on a calendar; `NOVEMBER 2026 · WEEK 4` can."""
+    schedule, brief = _digest(assets, week)
+    assert "NOVEMBER 2026 · WEEK 4" in schedule
+    assert "W48" not in schedule and "W48" not in brief
+    # The brief repeats the label because the two messages are read apart, in a
+    # channel where the previous message may be scrolled far away.
+    assert "WEEK 4" in brief
+
+
+def test_schedule_rows_are_three_columns(assets, week):
+    """One event per row, one style per column, so a row can be read in one pass.
+
+    The version this replaced had six decorations per line (backticked clock,
+    flag emoji, `[US]` tag, bold name, backticked estimate, backticked prior)
+    and the flags made the name column a different width in every client.
+    """
+    schedule, _ = _digest(assets, week)
+    for line in schedule.splitlines():
+        if not line.startswith("• "):
+            continue
+        assert "**" not in line, line          # no bold inside a row
+        assert "`" not in line, line           # no monospace islands
+        assert not re.search(r"[\U0001F1E6-\U0001F1FF]{2}", line), line  # no flags
+        assert "[ULK]" not in line and "[US]" not in line and "[EU]" not in line, line
+
+
+def test_every_row_starts_its_body_at_the_same_column(assets, week):
+    """A zigzag column is what made the old block look like noise."""
+    schedule, _ = _digest(assets, week)
+    bodies = ("unlock  ", "no est", "est ", "qualitative")
+    starts = set()
+    for line in schedule.splitlines():
+        if not line.startswith("• "):
+            continue
+        found = [line.find(b) for b in bodies if line.find(b) >= 0]
+        assert found, line
+        starts.add(min(found))
+    assert len(starts) == 1, starts
+
+
+def test_a_missing_estimate_is_named_not_dashed(assets, week):
+    """`Est —` reads as missing data; `no est` reads as nothing published."""
+    schedule, _ = _digest(assets, week)
+    assert "no est" in schedule
+    assert "Est `—`" not in schedule
+    assert "no est = nothing published" in schedule
+
+
+def test_the_densest_day_is_marked_once(assets, week):
+    """Named on its own heading, not described again in a closing sentence."""
+    schedule, brief = _digest(assets, week)
+    assert schedule.count("densest day") <= 1
+    assert brief.count("densest day") <= 1
+
+
+def test_a_country_code_is_never_printed_twice(assets, week):
+    """`US US Core PCE` happened when the code was prefixed to a name already
+    starting with it."""
+    schedule, _ = _digest(assets, week)
+    assert "US US " not in schedule
+    assert "EU EU " not in schedule
+
+
+def test_a_region_abbreviation_is_not_prefixed_with_its_own_code(assets, week):
+    """`EU EA Composite PMI` prints the same fact twice."""
+    schedule, _ = _digest(assets, week)
+    assert "EU EA " not in schedule
+
+
+def test_no_colour_emoji_in_the_schedule(assets, week):
+    """A monospace font without an emoji face draws ⚠️ as a tofu box.
+
+    The preview renderer is a stand-in for a Discord client, but the failure is
+    real there too: alignment is the whole point of these columns, and a glyph
+    of unknown width breaks it on whichever client lacks the emoji face.
+    """
+    schedule, _ = _digest(assets, week)
+    assert "⚠️" not in schedule
+    assert "!" in schedule            # the extreme unlock is still flagged
+
+
+def test_the_schedule_is_quieter_than_the_version_it_replaced(assets, week):
+    """The measured complaint: too much decoration, not too much content.
+
+    The old block was 1887 chars for the same week. Content is unchanged —
+    every event still prints — so a large rise here means decoration crept back.
+    """
+    schedule, _ = _digest(assets, week)
+    assert len(schedule) < 1500, f"{len(schedule)} chars"
 
 
 # -- tranche merging ---------------------------------------------------------

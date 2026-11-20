@@ -378,7 +378,7 @@ def main() -> int:
     chunks = split_schedule_for_discord(ansi, 1900, fence_lang="ansi")
     made = render(chunks, "MAINFRAME · CRYPTO CALENDAR",
                   out_dir / f"discord_preview_schedule_{stamp}.png",
-                  f"NOV 2026 · W{week.iso_week} · as posted to Discord")
+                  f"{week.week_profile_label} · as posted to Discord")
 
     if args.all:
         analysis = build_analysis_markdown(
@@ -387,7 +387,7 @@ def main() -> int:
         made += render(chunk_for_discord(analysis, 1900),
                        "MAINFRAME · FUNDAMENTAL ANALYSIS",
                        out_dir / f"discord_preview_analysis_{stamp}.png",
-                       f"NOV 2026 · W{week.iso_week} · as posted to Discord")
+                       f"{week.week_profile_label} · as posted to Discord")
 
     if args.digest or args.all:
         from src.digest import build_digest

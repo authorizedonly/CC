@@ -216,7 +216,7 @@ class DiscordPublisher:
             # day boundary would shear its columns, so it uses its own splitter
             # and is posted as one or more fenced, self-contained messages.
             if self.cfg.get("discord.post_schedule", True):
-                self._send_text("**MAINFRAME | WEEKLY SCHEDULE (WIB)**")
+                self._send_text("**MAINFRAME · WEEKLY SCHEDULE**  ·  `WIB (UTC+7)`")
                 result.messages_sent += 1
                 time.sleep(self.delay)
                 # Prefer the ANSI-coloured render; Discord only shows colour inside
