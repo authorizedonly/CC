@@ -44,7 +44,10 @@ def test_schedule_covers_every_day_with_events(bundle):
     for abbr in ("MON", "TUE", "WED", "THU", "FRI", "SUN"):
         assert abbr in md
     assert "WIB (UTC+7)" in md
-    assert "W48" in md
+    # Month + week-of-month, not the ISO week number: a reader can check
+    # "NOVEMBER 2026 · WEEK 4" against a calendar, and cannot check "W48".
+    assert "NOVEMBER 2026 · WEEK 4" in md
+    assert "W48" not in md
     assert "macro releases" in md
 
 

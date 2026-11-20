@@ -80,7 +80,7 @@ def main() -> int:
     chunks = split_schedule_for_discord(ansi, 1900, fence_lang="ansi")
     made += render(chunks, "MAINFRAME · CRYPTO CALENDAR",
                    out_dir / f"discord_preview_schedule_{stamp}.png",
-                   f"NOV 2026 · W{week.iso_week} · as posted to Discord")
+                   f"{week.week_profile_label} · as posted to Discord")
     worst = max(discord_payload_size(c) for c in chunks)
     checks.append(("schedule card", f"{len(chunks)} messages · "
                                     f"largest {worst} bytes · {'OK' if worst <= 1900 else 'OVER'}"))
@@ -97,7 +97,7 @@ def main() -> int:
                                         + outputs["analysis"], 1900),
                        "MAINFRAME · FUNDAMENTAL ANALYSIS",
                        out_dir / f"discord_preview_analysis_{stamp}.png",
-                       f"NOV 2026 · W{week.iso_week} · as posted to Discord")
+                       f"{week.week_profile_label} · as posted to Discord")
 
     # 3 — the index.
     index = [

@@ -1,6 +1,6 @@
 # MAINFRAME | FUNDAMENTAL ANALYSIS
 
-NOV 2026 — W48 · 23 Nov — 29 Nov 2026 · WIB (UTC+7)
+NOVEMBER 2026 — WEEK 4 · 23 Nov — 29 Nov 2026 · WIB (UTC+7)
 
 Interpretation only. Every number below is in the weekly schedule; per-event provenance and provider discrepancies are in the source manifest.
 

@@ -1,5 +1,5 @@
 MAINFRAME · CRYPTO CALENDAR
-NOV 2026 · W48 · 23–29 Nov · WIB (UTC+7)
+NOVEMBER 2026 · WEEK 4 · 23–29 Nov · WIB (UTC+7)
 7 unlocks · 10 macro releases
 
 MON 23 NOV                                          3 events

@@ -60,7 +60,9 @@ def test_week_label_and_week_number():
     week = week_from_monday(date(2026, 11, 23))
     assert week.label == "2026-11-23_to_2026-11-29"
     assert week.iso_week == 48
-    assert week.display_title == "NOV 2026 | W48"
+    assert week.display_title == "NOV 2026 · WEEK 4"
+    assert week.month_name == "NOVEMBER 2026"
+    assert week.week_of_month == 4
     assert len(week.days()) == 7
     assert week.days()[0].weekday() == 0 and week.days()[-1].weekday() == 6
 
@@ -70,6 +72,52 @@ def test_week_month_label_uses_majority_month():
     week = week_from_monday(date(2026, 11, 30))  # 30 Nov .. 6 Dec
     assert week.month_label == "DEC 2026"
     assert week.iso_week == 49
+
+
+# -- week-of-month numbering ------------------------------------------------
+# The number is counted in blocks of seven dates from the 1st, decided by the
+# Monday. These are the cases that break every other scheme.
+@pytest.mark.parametrize("monday, expected", [
+    (date(2026, 11, 2), "NOV 2026 · WEEK 1"),    # 2-8 Nov:  the week holding the 1st
+    (date(2026, 11, 16), "NOV 2026 · WEEK 3"),   # 16-22 Nov
+    (date(2026, 11, 23), "NOV 2026 · WEEK 4"),   # 23-29 Nov: what this note prints
+    (date(2026, 11, 30), "DEC 2026 · WEEK 1"),   # 30 Nov - 6 Dec: December owns it
+    (date(2026, 12, 7), "DEC 2026 · WEEK 2"),
+    (date(2026, 12, 28), "DEC 2026–JAN 2027 · WEEK 5"),
+    (date(2027, 1, 4), "JAN 2027 · WEEK 1"),
+])
+def test_week_profile_label(monday, expected):
+    assert week_from_monday(monday).week_profile_label == expected
+
+
+def test_a_straddling_week_names_both_months():
+    """`DEC 2026 · WEEK 5` would hide that the week ends on 3 January 2027."""
+    week = week_from_monday(date(2026, 12, 28))
+    assert week.month_span == "DEC 2026–JAN 2027"
+    # The week number belongs to the month named first, so it is never ambiguous.
+    assert week.week_of_month == 5
+    assert week.month_name == "DECEMBER 2026"
+
+
+def test_a_month_boundary_week_is_numbered_once():
+    """The bug this replaced: 30 Nov - 6 Dec was `WEEK 5`, then `WEEK 1` next week."""
+    labels = [week_from_monday(date(2026, 11, 30)).week_profile_label,
+              week_from_monday(date(2026, 12, 7)).week_profile_label]
+    assert labels == ["DEC 2026 · WEEK 1", "DEC 2026 · WEEK 2"]
+
+
+def test_week_of_month_is_never_zero_and_counts_to_five():
+    """A 31-day month has a fifth block; no week is ever `WEEK 0`."""
+    for monday in (date(2026, 11, 2), date(2026, 11, 30), date(2026, 12, 28)):
+        week = week_from_monday(monday)
+        assert 1 <= week.week_of_month <= 5
+
+
+def test_nothing_user_facing_prints_the_iso_week_number():
+    """W48 is an ISO artefact; the label has to be checkable on a calendar."""
+    week = week_from_monday(date(2026, 11, 23))
+    for text in (week.display_title, week.week_profile_label, week.month_name):
+        assert "W48" not in text
 
 
 def test_resolve_week_explicit_date_snaps_to_monday():

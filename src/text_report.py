@@ -59,7 +59,7 @@ def day_heading(iso_date: str) -> str:
 
 
 def week_display(week: Week) -> str:
-    return f"{week.month_label} — W{week.iso_week}"
+    return f"{week.month_name} — WEEK {week.week_of_month}"
 
 
 # ---------------------------------------------------------------------------
@@ -181,7 +181,7 @@ def build_schedule_markdown(week: Week,
 
     lines = [
         c("MAINFRAME · CRYPTO CALENDAR", BOLD),
-        c(f"{week.month_label} · W{week.iso_week} · {week.monday:%d}–{week.sunday:%d} "
+        c(f"{week.month_name} · WEEK {week.week_of_month} · {week.monday:%d}–{week.sunday:%d} "
           f"{week.sunday:%b} · WIB (UTC+7)", DIM),
         c(f"{len(unlock_events)} unlocks · {len(macro_events)} macro releases", DIM),
         "",
