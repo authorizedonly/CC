@@ -172,6 +172,9 @@ def build_schedule_markdown(week: Week,
     def c(text: str, col: str) -> str:
         return paint(text, col) if color else text
 
+    from .market_holidays import collect_us_holidays
+    holidays, holiday_coverage = collect_us_holidays(week)
+
     by_day_macro: dict[str, list[MacroEvent]] = {}
     for ev in macro_events:
         by_day_macro.setdefault(ev.date_wib, []).append(ev)
@@ -192,13 +195,19 @@ def build_schedule_markdown(week: Week,
         day_unlocks = sorted(by_day_unlock.get(iso, []),
                              key=lambda u: u.unlock_timestamp_utc or "99")
         day_macros = sorted(by_day_macro.get(iso, []), key=lambda e: e.sort_key)
-        if not (day_unlocks or day_macros):
+        day_holidays = [h for h in holidays if h.date_wib == iso]
+        if not (day_unlocks or day_macros or day_holidays):
             continue
 
         count = len(day_unlocks) + len(day_macros)
         noun = "event" if count == 1 else "events"
-        lines.append(_spread(c(f"{day:%a %d %b}".upper(), BOLD), c(f"{count} {noun}", DIM)))
+        count_label = f"{count} {noun}" if count else ""
+        lines.append(_spread(c(f"{day:%a %d %b}".upper(), BOLD), c(count_label, DIM)))
         lines.append(c("─" * CARD_WIDTH, DIM))
+        if day_holidays:
+            lines.extend(["", "[US HOLIDAYS]"])
+            for holiday in day_holidays:
+                lines.extend(_wrap_block(f"{holiday.label}: {holiday.name} · US date {holiday.market_date}", 0))
 
         groups: list[tuple[str, list[MacroEvent]]] = []
         if day_unlocks:
@@ -247,6 +256,10 @@ def build_schedule_markdown(week: Week,
 
     lines.append(c("─" * CARD_WIDTH, DIM))
     lines.append(c("no estimate = nothing published · x vol = value ÷ daily volume", DIM))
+    if holidays:
+        lines.append("US observed dates; market schedules vary. Crypto trades 24/7.")
+    if "not fully covered" in holiday_coverage:
+        lines.extend(_wrap_block(holiday_coverage, 0))
     return "\n".join(lines).rstrip() + "\n"
 
 
