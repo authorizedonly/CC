@@ -28,6 +28,7 @@ from typing import Optional, Sequence
 from PIL import Image, ImageDraw
 
 from .event_normalizer import MacroEvent, UnlockEvent
+from .market_holidays import MarketHoliday, collect_us_holidays
 from .fonts import draw_text, font, measure, primary_is_bundled
 from .timezone_handler import Week
 
@@ -413,12 +414,12 @@ class CalendarRenderer:
                unlock_events: Sequence[UnlockEvent],
                out_path: Path,
                generated_note: str = "",
-               holidays: set[str] | None = None,
+               holidays: Sequence[MarketHoliday] | None = None,
                summary_tiles: Sequence[tuple[str, str, str]] = ()) -> Path:
         """Four columns on row one; three days plus a summary panel on row two."""
         img = Image.new("RGB", (self.w, self.h), COL_BG)
         draw = ImageDraw.Draw(img)
-        holidays = holidays or set()
+        holidays = holidays or []
         m = self.margin
 
         top = self._header(draw, week, generated_note)
@@ -448,7 +449,8 @@ class CalendarRenderer:
                 x0 = int(m + col_idx * (col_w + gap))
                 x1 = x0 + col_w
                 is_weekend = day.weekday() >= 5
-                is_holiday = iso in holidays
+                day_holidays = [h for h in holidays if h.date_wib == iso]
+                is_holiday = bool(day_holidays)
 
                 draw.rounded_rectangle([x0, row_top - 12, x1, row_top + row_h], radius=7,
                                        fill=COL_PANEL_WEEKEND if is_weekend else COL_PANEL)
@@ -461,13 +463,26 @@ class CalendarRenderer:
                 self._txt(draw, (x0 + 20 + name_w + 12, y + 2), f"{day:%d %b}", 26,
                           "regular", COL_TEXT_MUTED)
 
-                if is_holiday:
-                    lab = "US holiday"
-                    lw = self._width(draw, lab, 19, "medium")
-                    draw.rounded_rectangle([x1 - 20 - lw - 22, y + 1, x1 - 20, y + 33],
-                                           radius=4, fill=COL_AMBER_BG)
-                    self._txt(draw, (x1 - 20 - lw - 11, y + 6), lab, 19, "medium", COL_AMBER)
                 y += 50
+                for holiday in day_holidays:
+                    # The holiday is a separate date-only item, not a release card.
+                    label = f"{holiday.label}: {holiday.name} (US date {holiday.market_date})"
+                    words = label.split()
+                    lines = []
+                    line = ""
+                    for word in words:
+                        candidate = f"{line} {word}".strip()
+                        if line and self._width(draw, candidate, 20, "medium") > col_w - 40:
+                            lines.append(line)
+                            line = word
+                        else:
+                            line = candidate
+                    if line:
+                        lines.append(line)
+                    for line in lines:
+                        self._txt(draw, (x0 + 20, y), line, 20, "medium", COL_AMBER)
+                        y += 27
+                    y += 5
 
                 cards: list[Card] = []
                 for un in sorted(by_day_unlock.get(iso, []),
@@ -477,7 +492,8 @@ class CalendarRenderer:
                     cards.append(macro_to_card(ev))
 
                 if not cards:
-                    self._empty_card(draw, x0 + 14, x1 - 14, y, 52)
+                    if not is_holiday:
+                        self._empty_card(draw, x0 + 14, x1 - 14, y, 52)
                     continue
 
                 # Group in reading order. The groups are the structure: a day is
@@ -488,15 +504,9 @@ class CalendarRenderer:
                     if members:
                         groups.append((cat, members))
 
-                # Event count on the day header, matching the chat card: it tells
-                # the reader how much follows before they start scanning.
-                # The holiday badge occupies the right end of this row when it is
-                # present, so the count sits left of it rather than under it.
+                # Count only release and unlock cards, never holidays.
                 cnt = f"{len(cards)} event" + ("" if len(cards) == 1 else "s")
-                cnt_x = x1 - 20
-                if is_holiday:
-                    cnt_x = x1 - 20 - self._width(draw, "US holiday", 19, "medium") - 34
-                self._txt(draw, (cnt_x, row_top + 6), cnt, 19, "regular",
+                self._txt(draw, (x1 - 20, row_top + 6), cnt, 19, "regular",
                           COL_TEXT_FAINT, "ra")
 
                 row_limit = row_top + row_h - 30
@@ -537,7 +547,9 @@ class CalendarRenderer:
         draw.rectangle([m, footer_y - 30, self.w - m, footer_y - 29], fill=COL_RULE)
         self._txt(draw, (m, footer_y), "MAINFRAME · Fundamental Intelligence Desk",
                   21, "regular", COL_TEXT_DIM)
-        footer = "Prev = last print · Est = consensus · Est N/A = no consensus published"
+        coverage = collect_us_holidays(week)[1]
+        footer = ("US holiday coverage incomplete" if "not fully covered" in coverage else
+                  "Prev = last print · Est = consensus · Est N/A = no consensus published")
         self._txt(draw, (self.w - m, footer_y), footer, 21, "regular", COL_TEXT_DIM, "ra")
 
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -546,13 +558,8 @@ class CalendarRenderer:
 
 
 def default_holidays(week: Week) -> set[str]:
-    """US market holidays inside the reporting week only (documented exchange dates)."""
-    known = {
-        "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25",
-        "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
-        "2027-01-01", "2027-01-18", "2027-02-15", "2027-05-31", "2027-07-05",
-    }
-    return {h for h in known if week.contains(date.fromisoformat(h))}
+    """Compatibility helper returning WIB dates of sourced holidays."""
+    return {h.date_wib for h in collect_us_holidays(week)[0]}
 
 
 def build_summary_tiles(macro_events, unlock_events, outlook) -> list[tuple[str, str, str]]:
@@ -589,5 +596,5 @@ def render_week(week: Week, macro_events, unlock_events, out_path: Path,
         note = (note + " · fallback font").strip(" ·")
     return renderer.render(week, macro_events, unlock_events, out_path,
                            generated_note=note,
-                           holidays=default_holidays(week),
+                           holidays=collect_us_holidays(week)[0],
                            summary_tiles=tiles)

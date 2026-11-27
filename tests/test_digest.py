@@ -27,7 +27,8 @@ from src.token_unlocks import collect_unlocks
 
 @pytest.fixture(scope="module")
 def week():
-    return resolve_week("next")
+    # This fixture asserts the contents of the checked-in 23 November snapshot.
+    return resolve_week("2026-11-23")
 
 
 @pytest.fixture(scope="module")

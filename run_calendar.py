@@ -40,6 +40,7 @@ from src.source_validation import (
     write_json,
 )
 from src.digest import build_digest
+from src.market_holidays import collect_us_holidays, is_duplicate_holiday_release
 from src.text_report import (
     build_analysis_markdown,
     build_schedule_ansi,
@@ -73,6 +74,8 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
 
     macro_events: list[MacroEvent] = collect_macro_events(macro_res, week)
     unlock_events: list[UnlockEvent] = collect_unlocks(unlock_res, week)
+    holidays, holiday_coverage = collect_us_holidays(week)
+    macro_events = [e for e in macro_events if not is_duplicate_holiday_release(e, holidays)]
 
     findings = validate_events(macro_events, unlock_events)
 
@@ -85,6 +88,8 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
 
     return {
         "macro_events": macro_events,
+        "holidays": holidays,
+        "holiday_coverage": holiday_coverage,
         "unlock_events": unlock_events,
         "macro_analyses": macro_analyses,
         "unlock_analyses": unlock_analyses,
@@ -125,11 +130,27 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
         assets["macro_events"], assets["unlock_events"], week.label,
         snapshot_notes={"origins": assets["origins"]},
     )
+    holiday_events, holiday_coverage = collect_us_holidays(week)
+    manifest["holiday_coverage"] = holiday_coverage
+    for holiday in holiday_events:
+        manifest["records"].append({
+            "event_id": holiday.event_id, "kind": "HOLIDAY", "event": holiday.name,
+            "market_date": holiday.market_date, "date_wib": holiday.date_wib,
+            "scope": holiday.scope, "nyse_closed": holiday.nyse_closed,
+            "source_name": "OPM federal holidays" if holiday.scope == "federal" else "NYSE hours and calendars",
+            "source_url": holiday.source_url, "nyse_source_url": holiday.nyse_source_url,
+            "snapshot_checked_at": holiday.checked_at,
+            "fields_obtained": ["name", "market_date", "scope", "nyse_closed"],
+        })
+    manifest["sources"] = sorted({row["source_name"] for row in manifest["records"]})
+    manifest["source_count"] = len(manifest["sources"])
     normalized = {
         "week": week.label,
         "week_display": week.display_title,
         "generated_at_wib": wib_iso(now_wib()),
         "macro_events": [e.to_dict() for e in assets["macro_events"]],
+        "holidays": [h.to_dict() for h in holiday_events],
+        "holiday_coverage": holiday_coverage,
         "unlock_events": [u.to_dict() for u in assets["unlock_events"]],
         "macro_analysis": [a.to_dict() for a in assets["macro_analyses"]],
         "unlock_analysis": [a.to_dict() for a in assets["unlock_analyses"]],

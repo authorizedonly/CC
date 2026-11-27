@@ -8,8 +8,10 @@ local. Message splitting happens at delivery, without dropping events.
 from __future__ import annotations
 
 from typing import Iterable, Optional, Sequence
+from datetime import date
 
 from .event_normalizer import MacroEvent, UnlockEvent
+from .market_holidays import collect_us_holidays
 from .fundamental_analysis import MacroAnalysis, UnlockAnalysis
 from .timezone_handler import Week
 
@@ -178,13 +180,15 @@ def build_schedule_message(week: Week,
     for un in unlock_events:
         by_day_unlock.setdefault(un.unlock_date_wib, []).append(un)
 
+    holidays, coverage = collect_us_holidays(week)
     lines = _schedule_header(week, len(unlock_events), len(macro_events))
     for day in week.days():
         iso = day.isoformat()
         macros = sorted(by_day_macro.get(iso, []), key=lambda e: e.sort_key)
         unlocks = sorted(by_day_unlock.get(iso, []),
                          key=lambda u: (u.time_wib == "TBA", u.time_wib))
-        if not (macros or unlocks):
+        day_holidays = [h for h in holidays if h.date_wib == iso]
+        if not (macros or unlocks or day_holidays):
             continue
         # The date sits on its own heading and the day's events hang under it,
         # so a busy day never repeats the same date down the left edge. Unlocks
@@ -192,12 +196,19 @@ def build_schedule_message(week: Week,
         # for a specific token, and they are the shorter list.
         lines.append("")
         lines.append(f"**{day:%a %d %b}**")
+        for holiday in day_holidays:
+            date_label = date.fromisoformat(holiday.market_date).strftime("%d %b")
+            lines.append(f"• {holiday.label}: {holiday.name} · US date {date_label}")
         for g in merge_twin_tranches(unlocks):
             lines.append(_bullet(*_unlock_row(g)))
         for ev in macros:
             lines.append(_bullet(*_macro_row(ev)))
 
     lines.append("")
+    if holidays:
+        lines.append("US holidays use local observed dates; market schedules vary. Crypto trades 24/7.")
+    if "not fully covered" in coverage:
+        lines.append(coverage)
     lines.append(SCHEDULE_FOOTNOTE)
     return "\n".join(lines)
 

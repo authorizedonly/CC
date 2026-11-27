@@ -1,0 +1,228 @@
+{
+  "description": "US federal holidays and NYSE full-day market closures; static verified snapshot, not a live FX calendar.",
+  "coverage_start": "2026-01-01",
+  "coverage_end": "2028-12-31",
+  "checked_at": "2026-11-19",
+  "sources": {
+    "federal": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/",
+    "nyse": "https://www.nyse.com/trade/hours-calendars"
+  },
+  "events": [
+    {
+      "date": "2026-01-01",
+      "name": "New Year's Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2026-01-19",
+      "name": "Martin Luther King Jr. Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2026-02-16",
+      "name": "Washington's Birthday",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2026-04-03",
+      "name": "Good Friday",
+      "scope": "nyse",
+      "nyse_closed": true
+    },
+    {
+      "date": "2026-05-25",
+      "name": "Memorial Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2026-06-19",
+      "name": "Juneteenth",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2026-07-03",
+      "name": "Independence Day (observed)",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2026-09-07",
+      "name": "Labor Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2026-10-12",
+      "name": "Columbus Day",
+      "scope": "federal",
+      "nyse_closed": false
+    },
+    {
+      "date": "2026-11-11",
+      "name": "Veterans Day",
+      "scope": "federal",
+      "nyse_closed": false
+    },
+    {
+      "date": "2026-11-26",
+      "name": "Thanksgiving Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2026-12-25",
+      "name": "Christmas Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2027-01-01",
+      "name": "New Year's Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2027-01-18",
+      "name": "Martin Luther King Jr. Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2027-02-15",
+      "name": "Washington's Birthday",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2027-03-26",
+      "name": "Good Friday",
+      "scope": "nyse",
+      "nyse_closed": true
+    },
+    {
+      "date": "2027-05-31",
+      "name": "Memorial Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2027-06-18",
+      "name": "Juneteenth (observed)",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2027-07-05",
+      "name": "Independence Day (observed)",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2027-09-06",
+      "name": "Labor Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2027-10-11",
+      "name": "Columbus Day",
+      "scope": "federal",
+      "nyse_closed": false
+    },
+    {
+      "date": "2027-11-11",
+      "name": "Veterans Day",
+      "scope": "federal",
+      "nyse_closed": false
+    },
+    {
+      "date": "2027-11-25",
+      "name": "Thanksgiving Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2027-12-24",
+      "name": "Christmas Day (observed)",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2027-12-31",
+      "name": "New Year's Day (observed)",
+      "scope": "federal",
+      "nyse_closed": false
+    },
+    {
+      "date": "2028-01-17",
+      "name": "Martin Luther King Jr. Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2028-02-21",
+      "name": "Washington's Birthday",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2028-04-14",
+      "name": "Good Friday",
+      "scope": "nyse",
+      "nyse_closed": true
+    },
+    {
+      "date": "2028-05-29",
+      "name": "Memorial Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2028-06-19",
+      "name": "Juneteenth",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2028-07-04",
+      "name": "Independence Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2028-09-04",
+      "name": "Labor Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2028-10-09",
+      "name": "Columbus Day",
+      "scope": "federal",
+      "nyse_closed": false
+    },
+    {
+      "date": "2028-11-10",
+      "name": "Veterans Day (observed)",
+      "scope": "federal",
+      "nyse_closed": false
+    },
+    {
+      "date": "2028-11-23",
+      "name": "Thanksgiving Day",
+      "scope": "federal",
+      "nyse_closed": true
+    },
+    {
+      "date": "2028-12-25",
+      "name": "Christmas Day",
+      "scope": "federal",
+      "nyse_closed": true
+    }
+  ]
+}

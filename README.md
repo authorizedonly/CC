@@ -317,3 +317,22 @@ Coverage highlights — these are the failure modes that actually bite:
 
 See [DISCORD_SETUP.md](DISCORD_SETUP.md) for webhook/bot setup, the exact
 message layout, and why the schedule is split on day boundaries.
+
+### US holidays
+
+The calendar includes US federal observed holidays and NYSE full-day closures as
+separate, date-only entries, not economic releases. The bundled
+`data/verified/us_holidays_2026_2028.json` snapshot is based on the
+[OPM federal schedule](https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/)
+and [NYSE holiday schedule](https://www.nyse.com/trade/hours-calendars), and
+covers 2026–2028. It is not a live feed and needs periodic review for changes or
+exceptional closures; outside its coverage the calendar displays a warning.
+Early closes, regional-only federal holidays and other countries are not covered.
+Federal holidays do not imply that every market is closed; NYSE and FX schedules
+can differ. Crypto markets remain open.
+
+A holiday is labelled with its observed **US local date**, not an all-day WIB
+interval or release time. For grouping in the WIB calendar, the corresponding
+09:30 New York session date is converted to WIB; this anchor is never displayed
+as a release time. The normalized data and source manifest retain holiday scope,
+source and snapshot date separately from macro releases.
