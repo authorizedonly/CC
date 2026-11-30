@@ -372,3 +372,18 @@ interval or release time. For grouping in the WIB calendar, the corresponding
 09:30 New York session date is converted to WIB; this anchor is never displayed
 as a release time. The normalized data and source manifest retain holiday scope,
 source and snapshot date separately from macro releases.
+
+### Partial AlphaGrowth unlock feed
+
+When full unlock data is unavailable, the scheduled job also requests the free,
+keyless AlphaGrowth unlock API. It presents a separate **partial tracked-schedule**
+section, never a complete market calendar. The output keeps AlphaGrowth's source
+attribution, displays provider project names rather than unverified tickers, and
+distinguishes cliffs from linear vesting-rate changes. Missing or stale USD prices
+are not shown as zero. Impact tiers use the provider's circulating-supply share;
+without that share, impact is not computable. Times are source-reported WIB, not
+independently verified. Incomplete, stale, or inconsistent API pages fail closed.
+
+This feed does not change complete-data availability: the image and full outlook
+remain withheld when complete unlock data is missing. An Actions manual run can
+set `publish` to false to test live data without posting to Discord.

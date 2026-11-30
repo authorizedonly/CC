@@ -12,6 +12,7 @@
     "_comment": "Macro uses the keyless biquote API, then fresh cache or an exact-week snapshot. Unlocks currently require an exact-week verified snapshot or compatible fresh cache. Credentials come from environment variables.",
     "macro": "biquote",
     "unlocks": "auto",
+    "alphagrowth_partial": true,
     "http_timeout_seconds": 20,
     "cache_ttl_hours": 12,
     "finnhub_key_env": "FINNHUB_API_KEY",
