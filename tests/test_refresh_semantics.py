@@ -36,6 +36,7 @@ def test_refresh_attempts_live_and_falls_back_when_unreachable(monkeypatch):
 
     monkeypatch.setattr(providers, "fetch_macro_finnhub", fake_live)
     cfg = Config.load()
+    cfg._data["providers"]["macro"] = "finnhub"
     res = resolve_dataset(cfg, "macro", WEEK.label, allow_live=True, bypass_cache=True)
     assert calls["n"] == 1, "live provider was not attempted with refresh=True"
     assert res.origin in {"cache", "snapshot"}   # graceful fallback
@@ -52,6 +53,7 @@ def test_non_refresh_still_prefers_live(monkeypatch):
 
     monkeypatch.setattr(providers, "fetch_macro_finnhub", fake_live)
     cfg = Config.load()
+    cfg._data["providers"]["macro"] = "finnhub"
     resolve_dataset(cfg, "macro", WEEK.label, allow_live=True, bypass_cache=False)
     assert calls["n"] == 1
 

@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
+from urllib.parse import urlencode
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -50,7 +51,7 @@ class ProviderError(RuntimeError):
         self.status = status
 
 
-def _http_json(url: str, headers: dict[str, str] | None = None, timeout: int = 20) -> dict:
+def _http_json(url: str, headers: dict[str, str] | None = None, timeout: int = 20) -> Any:
     req = urllib.request.Request(url, headers={"User-Agent": "MAINFRAME-CryptoCalendar/1.0",
                                                **(headers or {})})
     try:
@@ -108,6 +109,65 @@ def fetch_macro_finnhub(cfg: Config, start: datetime, end: datetime) -> FetchRes
 
 
 # ---------------------------------------------------------------------------
+# Macro provider: biquote economic calendar (public keyless REST)
+# ---------------------------------------------------------------------------
+
+BIQUOTE_URL = "https://biquote.io/api/calendar"
+BIQUOTE_COUNTRIES = "US,EU,DE,GB,JP,CN,ID"
+BIQUOTE_LIMIT = 500
+
+
+def fetch_macro_biquote(cfg: Config, start: datetime, end: datetime) -> FetchResult:
+    """Fetch each WIB day separately; reject truncated or ambiguous responses."""
+    def unavailable(note: str) -> FetchResult:
+        return FetchResult({}, "unavailable", note=note, available=False)
+
+    rows: list[dict] = []
+    seen: dict[str, dict] = {}
+    current = start
+    try:
+        while current <= end:
+            day_end = min(current + timedelta(days=1) - timedelta(microseconds=1), end)
+            params = {"from": current.isoformat(), "to": day_end.isoformat(),
+                      "countries": BIQUOTE_COUNTRIES, "limit": BIQUOTE_LIMIT}
+            data = _http_json(BIQUOTE_URL + "?" + urlencode(params),
+                              headers={"Accept": "application/json"},
+                              timeout=int(cfg.get("providers.http_timeout_seconds", 20)))
+            if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
+                return unavailable("biquote returned an unrecognized calendar response.")
+            if len(data) >= BIQUOTE_LIMIT:
+                return unavailable("biquote calendar hit the daily response limit; coverage is incomplete.")
+            for row in data:
+                if not all(isinstance(row.get(k), str) and row[k].strip()
+                           for k in ("id", "name", "countryCode", "time", "importance", "timeMode")):
+                    return unavailable("biquote returned an incomplete calendar event.")
+                stamp = to_utc(row["time"])
+                if not current <= stamp <= day_end:
+                    return unavailable("biquote returned an event outside the requested window.")
+                if row["timeMode"] not in {"exact", "date", "notime", "tentative"}:
+                    return unavailable("biquote returned an unknown event time mode.")
+                if row["id"] in seen:
+                    if row != seen[row["id"]]:
+                        return unavailable("biquote returned conflicting event identifiers.")
+                    continue
+                seen[row["id"]] = row
+                rows.append(row)
+            current = day_end + timedelta(microseconds=1)
+    except ProviderError as exc:
+        if exc.category == "http" and isinstance(exc.status, int):
+            return unavailable(f"biquote returned HTTP {exc.status}; check provider status.")
+        if exc.category == "invalid_json":
+            return unavailable("biquote returned invalid JSON.")
+        return unavailable("biquote request failed due to a network or timeout error.")
+    except (ValueError, TypeError, OSError, TimeoutError, OverflowError):
+        return unavailable("biquote returned invalid data or the request failed.")
+    if not rows:
+        return unavailable("biquote returned no events for the requested week; coverage cannot be confirmed.")
+    return FetchResult({"biquote_events": rows}, "http:biquote", is_live=True,
+                       note="Live biquote economic calendar; availability and coverage are not guaranteed.")
+
+
+# ---------------------------------------------------------------------------
 # Unlock provider
 # ---------------------------------------------------------------------------
 # DefiLlama documents emissions as a Pro API returning an array, not the
@@ -132,7 +192,7 @@ def _snapshot_candidates(kind: str, week_label: str) -> list[Path]:
 def _valid_shape(kind: str, payload: Any) -> bool:
     if not isinstance(payload, dict):
         return False
-    keys = ("events", "economicCalendar") if kind == "macro" else ("unlocks",)
+    keys = ("events", "economicCalendar", "biquote_events") if kind == "macro" else ("unlocks",)
     return any(isinstance(payload.get(key), list) and
                all(isinstance(row, dict) for row in payload[key]) for key in keys)
 
@@ -174,7 +234,9 @@ def resolve_dataset(cfg: Config, kind: str, week_label: str,
         if kind == "macro":
             start, end = _week_bounds_from_label(week_label)
             mode = cfg.get("providers.macro", "auto")
-            if mode in {"auto", "finnhub"}:
+            if mode == "biquote":
+                live = fetch_macro_biquote(cfg, start, end)
+            elif mode in {"auto", "finnhub"}:
                 live = fetch_macro_finnhub(cfg, start, end)
         elif kind == "unlocks":
             mode = cfg.get("providers.unlocks", "auto")

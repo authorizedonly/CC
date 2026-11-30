@@ -138,10 +138,16 @@ live fetch.
 
 Resolution order per dataset:
 
-1. **Live HTTP** — Finnhub macro economic calendar, when configured with an
-   API key and a plan entitled to that endpoint. The provider's country codes
-   are normalized and the complete WIB week is requested. Offset-free timestamps
-   are interpreted as UTC; confirm this assumption with Finnhub for your plan.
+1. **Live HTTP** — the configured macro provider is [biquote's free economic
+   calendar](https://biquote.io/guides/economic-calendar-api.html), without an
+   API key. Seven WIB-day windows are requested, checked for truncation, and
+   relevant exact timestamps are converted to WIB. Relevant records with no
+   exact time remain unplaced, marking macro coverage incomplete. A successful
+   response is not a guarantee that the upstream calendar includes every event.
+   Terms permit use in bots subject to upstream rights; the free service has no
+   uptime guarantee. `providers.macro=finnhub` retains the optional Finnhub
+   adapter, which requires an entitled key; offset-free Finnhub timestamps are
+   assumed UTC and should be confirmed with the provider.
 2. **Local cache** — valid data in `data/cache/`, fresh within
    `providers.cache_ttl_hours` for the requested week.
 3. **Verified snapshot** — an exact-week file under `data/verified/`.
@@ -170,8 +176,8 @@ Check CoinMarketCal's current usage terms for your intended Discord use.
 When either source is missing, invalid or unavailable, Discord gets an explicit
 **data incomplete** message and any available events, not a fabricated zero.
 The PNG and local outlook are withheld in this case. The run exits nonzero so
-GitHub Actions alerts operators; check the action log and configure an entitled
-macro source and supply an exact-week verified unlock snapshot. `--show` and
+GitHub Actions alerts operators; check the action log for macro-provider errors
+and supply an exact-week verified unlock snapshot. `--show` and
 `--dry-run` are offline previews, so they cannot verify live provider access.
 A zero is shown only for an available dataset that returned no matching events.
 This is a fail-safe, not a guarantee that third-party calendars are complete.
