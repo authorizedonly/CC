@@ -26,7 +26,11 @@ jobs:
           pip install pytest
 
       - name: Run tests
-        run: python -m pytest tests -q
+        run: |
+          python -m pytest tests -q --junitxml=/tmp/pytest-results.xml || {
+            python -c 'import xml.etree.ElementTree as E; r=E.parse("/tmp/pytest-results.xml"); [(print("::error title=Test failed::" + ((t.get("classname", "") + "." + t.get("name", "") + "\n" + (f.text or f.get("message", "")))[:12000].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")))) for t in r.iter("testcase") for f in t if f.tag in ("failure", "error")]'
+            exit 1
+          }
 
       - name: Activate publishing
         run: |
