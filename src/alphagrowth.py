@@ -137,6 +137,7 @@ def format_unlock_feed(feed: UnlockFeed) -> str:
     elif not feed.events:
         lines.append('• No tracked events returned; this does not establish that there are no unlocks.')
     else:
+        lines.append(f"Schedules updated {to_utc(feed.as_of):%d %b %Y %H:%M} UTC; USD marks may be up to 2 days old.")
         day = None
         for event in sorted(feed.events, key=lambda e: to_utc(e['unlock_at'])):
             dt = to_wib(event['unlock_at'])

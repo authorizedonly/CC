@@ -97,3 +97,24 @@ def test_partial_results_keep_image_withheld(tmp_path, monkeypatch):
     out = run_calendar.write_outputs(cfg, week, assets, dry_run=True)
     assert not assets['availability']['unlocks'] and not out['image_available']
     assert any('Delysium' in x and 'Partial coverage' in x for x in out['digest'])
+
+
+def test_partial_feed_publishes_in_chunks_with_no_image(tmp_path, monkeypatch):
+    import src.discord_publisher as dp
+    from src.discord_publisher import DiscordPublisher
+    from src.text_report import discord_payload_size
+    cfg = Config({'discord': {'webhook_url_env': 'TEST_ALPHA_WEBHOOK', 'post_digest': True,
+                               'post_image': True, 'inter_message_delay_seconds': 0, 'max_message_chars': 1900}})
+    monkeypatch.setenv('TEST_ALPHA_WEBHOOK', 'https://discord.com/api/webhooks/1/test')
+    monkeypatch.setattr(dp, '_post_multipart', lambda *a, **k: (_ for _ in ()).throw(AssertionError('image must be withheld')))
+    sent = []
+    monkeypatch.setattr(dp, '_post', lambda url, payload, headers: (sent.append(payload['content']), (200, {}))[1])
+    events = [item(token=f'Project {i}') for i in range(30)]
+    feed = fetch(monkeypatch, page(events))
+    text = ag.format_unlock_feed(feed)
+    result = DiscordPublisher(cfg).publish(None, '', '', '', enabled=True,
+                                           digest=['calendar', text], include_image=False)
+    assert result.ok and not result.image_uploaded and len(sent) > 2
+    assert all(discord_payload_size(chunk) <= 1900 for chunk in sent)
+    assert all(f'Project {i}' in '\n'.join(sent) for i in range(30))
+    assert 'Data: AlphaGrowth' in '\n'.join(sent)
