@@ -34,6 +34,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--week", default="next",
                     help="'next', 'current', or any YYYY-MM-DD in the target week")
+    ap.add_argument("--offline", action="store_true", help="use only local cache or exact-week snapshots")
     ap.add_argument("--all", action="store_true",
                     help="also render the full card and the analysis document")
     ap.add_argument("--open", action="store_true", help="open the preview folder")
@@ -48,7 +49,7 @@ def main() -> int:
 
     cfg = Config.load()
     week = resolve_week(args.week)
-    assets = run_calendar.build_assets_for_week(cfg, week)
+    assets = run_calendar.build_assets_for_week(cfg, week, offline=args.offline)
     out_dir = ROOT / "outputs" / "preview"
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = f"{week.monday}_{week.sunday}"
