@@ -23,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from src.alphagrowth import UnlockFeed, fetch_unlock_feed, format_unlock_feed
 from src.calendar_renderer import render_week
 from src.config import Config
 from src.coinmarketcal import EventSearch, fetch_unlock_mentions, format_mentions
@@ -75,6 +76,8 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
                                  allow_live=not offline, bypass_cache=refresh)
 
     mentions = fetch_unlock_mentions(cfg, week.label) if not offline else EventSearch()
+    partial_unlocks = (fetch_unlock_feed(cfg, week.label) if not offline and not unlock_res.available
+                       and cfg.get("providers.alphagrowth_partial", False) else UnlockFeed())
 
     # A malformed source is unavailable, not a verified empty week. Keep the
     # other dataset independently useful and never publish partial rows.
@@ -115,6 +118,7 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
         "availability": {"macro": macro_res.available, "unlocks": unlock_res.available},
         "unlock_events": unlock_events,
         "coinmarketcal": mentions,
+        "alphagrowth": partial_unlocks,
         "macro_analyses": macro_analyses,
         "unlock_analyses": unlock_analyses,
         "outlook": outlook,
@@ -157,6 +161,11 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     if assets.get("macro_unplaced_count"):
         digest[0] += (f"\n{assets['macro_unplaced_count']} relevant macro event(s) omitted: "
                       "source timing is not precise enough to confirm a WIB date.")
+    partial_unlocks = assets.get("alphagrowth", UnlockFeed())
+    partial_text = format_unlock_feed(partial_unlocks)
+    if partial_text:
+        digest.append(partial_text)
+        schedule_md += "\n\n" + partial_text + "\n"
     mentions = assets.get("coinmarketcal", EventSearch())
     mentions_text = format_mentions(mentions)
     if mentions_text:
@@ -176,6 +185,9 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
         snapshot_notes={"origins": assets["origins"]},
     )
     holiday_events, holiday_coverage = collect_us_holidays(week)
+    manifest["alphagrowth_partial"] = {"attempted": partial_unlocks.attempted, "ok": partial_unlocks.ok,
+                                    "note": partial_unlocks.note, "as_of": partial_unlocks.as_of,
+                                    "source": "Data: AlphaGrowth (alphagrowth.io)"}
     manifest["holiday_coverage"] = holiday_coverage
     manifest["dataset_availability"] = availability
     for holiday in holiday_events:
@@ -193,6 +205,9 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     normalized = {
         "week": week.label,
         "dataset_availability": availability,
+        "alphagrowth_partial": {"attempted": partial_unlocks.attempted, "ok": partial_unlocks.ok,
+                                 "note": partial_unlocks.note, "as_of": partial_unlocks.as_of,
+                                 "events": partial_unlocks.events, "source": "Data: AlphaGrowth (alphagrowth.io)"},
         "coinmarketcal_mentions": {"attempted": mentions.attempted, "ok": mentions.ok,
                                    "note": mentions.note, "events": mentions.events},
         "week_display": week.display_title,
@@ -281,6 +296,10 @@ def completion_report(cfg: Config, week, assets: dict, outputs: dict,
         f"channel_id={discord_status['channel_id_configured']}, "
         f"webhook={discord_status['webhook_configured']})",
     ]
+    feed = assets.get("alphagrowth", UnlockFeed())
+    if feed.attempted:
+        lines.append(f"AlphaGrowth partial : {len(feed.events)} tracked event(s)" if feed.ok
+                     else f"AlphaGrowth partial : unavailable | {feed.note}")
     if publish_result.get("detail"):
         lines.append(f"                      {publish_result['detail']}")
 
