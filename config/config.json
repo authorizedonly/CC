@@ -9,7 +9,7 @@
     "assets": "assets"
   },
   "providers": {
-    "_comment": "macro/unlocks providers: 'auto' tries HTTP providers then falls back to verified seed data. Credentials are read from environment variables, never stored here.",
+    "_comment": "Macro auto tries Finnhub, then fresh cache or exact-week verified snapshot. Unlocks currently require an exact-week verified snapshot or compatible fresh cache. Credentials come from environment variables.",
     "macro": "auto",
     "unlocks": "auto",
     "http_timeout_seconds": 20,

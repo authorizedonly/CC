@@ -7,6 +7,7 @@ returns MacroEvent objects restricted to the requested WIB week.
 from __future__ import annotations
 
 from typing import Any, Iterable, Optional
+from datetime import datetime, timezone
 
 from .event_normalizer import MacroEvent, Provenance, classify_macro_importance
 from .providers import FetchResult
@@ -124,18 +125,26 @@ def _from_snapshot_item(item: dict[str, Any]) -> MacroEvent:
 
 def _from_finnhub_item(item: dict[str, Any]) -> Optional[MacroEvent]:
     name = item.get("event") or item.get("event_name")
-    country = item.get("country") or "United States"
+    raw_country = (item.get("country") or "").strip()
+    countries = {"US": ("United States", "US"), "USA": ("United States", "US"),
+                 "EA": ("Euro Area", "EU"), "EU": ("Euro Area", "EU"),
+                 "DE": ("Germany", "DE"), "GB": ("United Kingdom", "UK"),
+                 "UK": ("United Kingdom", "UK"), "JP": ("Japan", "JP"),
+                 "CN": ("China", "CN"), "ID": ("Indonesia", "ID")}
+    names = {name: (name, code) for name, code in countries.values()}
+    country, country_code = countries.get(raw_country.upper(), names.get(raw_country, (raw_country, raw_country.upper())))
     if not name or not _is_relevant(name, country):
         return None
     unit = item.get("unit") or ""
     stamp = item.get("time") or item.get("date")
     if not stamp:
-        return None
-    iso = stamp.replace(" ", "T")
-    try:
-        ts = utc_iso(iso if ("+" in iso or iso.endswith("Z")) else iso + "Z")
-    except ValueError:
-        ts = utc_iso(iso + ":00Z")
+        raise ValueError("Relevant Finnhub event is missing its release timestamp")
+    # Finnhub's examples omit offsets. Preserve any explicit offset rather
+    # than treating a negative one as a naive timestamp.
+    parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    ts = utc_iso(parsed)
     prov = Provenance(
         source_name="Finnhub economic calendar",
         source_url="https://finnhub.io/docs/api/economic-calendar",
@@ -148,14 +157,16 @@ def _from_finnhub_item(item: dict[str, Any]) -> Optional[MacroEvent]:
         event_name=name,
         short_name=_short_name(name),
         country=country,
-        country_code=(item.get("country_code") or country[:2]).upper(),
+        country_code=(item.get("country_code") or country_code).upper(),
         timestamp_utc=ts,
         date_wib="",
         previous=_fmt_value(item.get("prev"), unit),
         forecast=_fmt_value(item.get("estimate"), unit),
         actual=_fmt_value(item.get("actual"), unit),
         unit=unit,
-        importance=classify_macro_importance(name),
+        importance=(str(item.get("impact", "")).upper()
+                    if str(item.get("impact", "")).upper() in {"HIGH", "MEDIUM", "LOW"}
+                    else classify_macro_importance(name)),
         period=item.get("period"),
         provenance=prov,
     )

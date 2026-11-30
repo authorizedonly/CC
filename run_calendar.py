@@ -72,8 +72,20 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
     unlock_res = resolve_dataset(cfg, "unlocks", week.label,
                                  allow_live=not offline, bypass_cache=refresh)
 
-    macro_events: list[MacroEvent] = collect_macro_events(macro_res, week)
-    unlock_events: list[UnlockEvent] = collect_unlocks(unlock_res, week)
+    # A malformed source is unavailable, not a verified empty week. Keep the
+    # other dataset independently useful and never publish partial rows.
+    try:
+        macro_events: list[MacroEvent] = collect_macro_events(macro_res, week)
+    except (ValueError, TypeError, KeyError, OverflowError, AttributeError):
+        macro_events = []
+        macro_res.available = False
+        macro_res.note = "Provider data could not be normalized."
+    try:
+        unlock_events: list[UnlockEvent] = collect_unlocks(unlock_res, week)
+    except (ValueError, TypeError, KeyError, OverflowError, AttributeError):
+        unlock_events = []
+        unlock_res.available = False
+        unlock_res.note = "Provider data could not be normalized."
     holidays, holiday_coverage = collect_us_holidays(week)
     macro_events = [e for e in macro_events if not is_duplicate_holiday_release(e, holidays)]
 
@@ -90,6 +102,7 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
         "macro_events": macro_events,
         "holidays": holidays,
         "holiday_coverage": holiday_coverage,
+        "availability": {"macro": macro_res.available, "unlocks": unlock_res.available},
         "unlock_events": unlock_events,
         "macro_analyses": macro_analyses,
         "unlock_analyses": unlock_analyses,
@@ -116,15 +129,26 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     manifest_path = cfg.path_for("data") / "source_manifest" / f"MAINFRAME_Source_Manifest_{week.label}.json"
     normalized_path = cfg.path_for("data") / "normalized" / f"normalized_events_{week.label}.json"
 
-    schedule_md = build_schedule_markdown(week, assets["macro_events"], assets["unlock_events"])
+    availability = assets.get("availability", {"macro": True, "unlocks": True})
+    complete = all(availability.get(k, False) for k in ("macro", "unlocks"))
+    schedule_md = build_schedule_markdown(week, assets["macro_events"], assets["unlock_events"],
+                                          availability=availability)
     # Coloured variant for Discord only; the .md file stays escape-free.
-    schedule_ansi = build_schedule_ansi(week, assets["macro_events"], assets["unlock_events"])
+    schedule_ansi = build_schedule_ansi(week, assets["macro_events"], assets["unlock_events"],
+                                        availability=availability)
     analysis_md = build_analysis_markdown(week, assets["macro_analyses"],
                                           assets["unlock_analyses"], assets["findings"])
     # Discord gets the calendar and, only when useful, a short contextual note.
     digest = build_digest(week, assets["macro_events"], assets["unlock_events"],
-                          assets["macro_analyses"], assets["unlock_analyses"])
+                          assets["macro_analyses"], assets["unlock_analyses"], availability)
     outlook_md = assets["outlook"].to_markdown(week_display(week))
+
+    if not complete:
+        missing = ", ".join(k for k in ("macro", "unlocks") if not availability.get(k, False))
+        analysis_md = f"Data incomplete ({missing} unavailable). Available-source analysis only.\n\n" + analysis_md
+        outlook_md = ("WEEKLY MARKET OUTLOOK\n\n"
+                      f"• Outlook withheld: {missing} data unavailable for this week.\n\n"
+                      "Not a Financial Advice, Do Your Own Research\n")
 
     manifest = build_source_manifest(
         assets["macro_events"], assets["unlock_events"], week.label,
@@ -132,6 +156,7 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     )
     holiday_events, holiday_coverage = collect_us_holidays(week)
     manifest["holiday_coverage"] = holiday_coverage
+    manifest["dataset_availability"] = availability
     for holiday in holiday_events:
         manifest["records"].append({
             "event_id": holiday.event_id, "kind": "HOLIDAY", "event": holiday.name,
@@ -146,6 +171,7 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     manifest["source_count"] = len(manifest["sources"])
     normalized = {
         "week": week.label,
+        "dataset_availability": availability,
         "week_display": week.display_title,
         "generated_at_wib": wib_iso(now_wib()),
         "macro_events": [e.to_dict() for e in assets["macro_events"]],
@@ -162,13 +188,14 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
 
     if dry_run:
         _log("dry-run: skipping file writes (rendering kept in memory is not supported by Pillow save)")
-        return {"png": None, "schedule": schedule_md, "schedule_ansi": schedule_ansi,
+        return {"png": None, "image_available": complete, "schedule": schedule_md, "schedule_ansi": schedule_ansi,
                 "digest": digest,
                 "analysis": analysis_md, "outlook": outlook_md, "manifest": manifest,
                 "paths": {}}
 
-    render_week(week, assets["macro_events"], assets["unlock_events"], png_path,
-                cfg=cfg, generated_note=generated_note, outlook=assets["outlook"])
+    if complete:
+        render_week(week, assets["macro_events"], assets["unlock_events"], png_path,
+                    cfg=cfg, generated_note=generated_note, outlook=assets["outlook"])
 
     schedule_path.write_text(schedule_md, encoding="utf-8")
     analysis_path.write_text(analysis_md, encoding="utf-8")
@@ -177,12 +204,12 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     write_json(normalized_path, normalized)
 
     return {
-        "png": png_path, "schedule": schedule_md, "schedule_ansi": schedule_ansi,
+        "png": png_path if complete else None, "image_available": complete, "schedule": schedule_md, "schedule_ansi": schedule_ansi,
         "digest": digest,
         "analysis": analysis_md,
         "outlook": outlook_md, "manifest": manifest,
         "paths": {
-            "png": png_path, "schedule": schedule_path, "analysis": analysis_path,
+            "png": png_path if complete else None, "schedule": schedule_path, "analysis": analysis_path,
             "outlook": outlook_path, "manifest": manifest_path, "normalized": normalized_path,
         },
     }
@@ -247,9 +274,7 @@ def completion_report(cfg: Config, week, assets: dict, outputs: dict,
         "Known limitations:",
         "  - Macro consensus values come from the provider cited in the manifest; where no",
         "    consensus was published the field is null and displayed as 'Est: not published'.",
-        "  - In this environment no live economic-calendar API key was configured, so the",
-        "    data layer used the verified snapshot bundled under data/verified/ (labelled",
-        "    as 'snapshot' in the manifest, never presented as a live fetch).",
+        "  - Only an exact-week snapshot or a usable live/cache response counts as available.",
         "  - Token-unlock USD values are aggregator marks at retrieval time, not contractual.",
         "  - The fundamental analysis engine is deterministic and rule-based by design;",
         "    it explains transmission channels and does not output price predictions.",
@@ -278,7 +303,8 @@ def print_discord_payload(outputs: dict, cfg) -> None:
     print()
     print("=" * 78)
     image_planned = bool(digest and cfg.get("discord.post_digest", True)
-                         and cfg.get("discord.post_image", True))
+                         and cfg.get("discord.post_image", True)
+                         and outputs.get("image_available", True))
     total = len(messages) + int(image_planned)
     print(f"DISCORD PAYLOAD — {total} message(s). Nothing was sent.")
     print("=" * 78)
@@ -356,6 +382,10 @@ def main(argv: list[str] | None = None) -> int:
             traceback.print_exc()
         _fail(f"data collection failed: {exc}")
 
+    unavailable = [k for k, available in assets["availability"].items() if not available]
+    if unavailable:
+        for kind in unavailable:
+            _log(f"{kind} data unavailable: {assets['origins'][kind]}")
     hard_errors = [f for f in assets["findings"] if f["severity"] == "error"]
     if hard_errors:
         for f in hard_errors:
@@ -379,7 +409,8 @@ def main(argv: list[str] | None = None) -> int:
                                 outputs["schedule"], outputs["analysis"], outputs["outlook"],
                                 enabled=enabled,
                                 schedule_ansi=outputs.get("schedule_ansi"),
-                                digest=outputs.get("digest"))
+                                digest=outputs.get("digest"),
+                                include_image=not unavailable)
         if not enabled:
             publish_result = {"status": "skipped",
                               "detail": "discord.auto_post is false in config/config.json"}
@@ -408,10 +439,10 @@ def main(argv: list[str] | None = None) -> int:
         print(outputs["analysis"])
         print(outputs["outlook"])
 
-    if hard_errors:
-        return 1
     if publish_result["status"] == "failed":
         return 2
+    if hard_errors or unavailable:
+        return 1
     return 0
 
 

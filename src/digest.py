@@ -172,7 +172,8 @@ def _bullet(stamp: str, name: str, body: str) -> str:
 
 def build_schedule_message(week: Week,
                            macro_events: Sequence[MacroEvent],
-                           unlock_events: Sequence[UnlockEvent]) -> str:
+                           unlock_events: Sequence[UnlockEvent],
+                           availability: dict[str, bool] | None = None) -> str:
     by_day_macro: dict[str, list[MacroEvent]] = {}
     for ev in macro_events:
         by_day_macro.setdefault(ev.date_wib, []).append(ev)
@@ -182,6 +183,16 @@ def build_schedule_message(week: Week,
 
     holidays, coverage = collect_us_holidays(week)
     lines = _schedule_header(week, len(unlock_events), len(macro_events))
+    availability = availability or {"macro": True, "unlocks": True}
+    if not all(availability.values()):
+        lines[1] = " · ".join([
+            f"{len(unlock_events)} unlocks" if availability.get("unlocks", False) else "unlocks unavailable",
+            f"{len(macro_events)} macro" if availability.get("macro", False) else "macro unavailable",
+        ])
+        lines.extend(["", "**Data incomplete:** Unavailable sources are not zero events. "
+                      "Calendar image withheld until both sources are available."])
+    elif not macro_events and not unlock_events:
+        lines.extend(["", "No matching releases or unlocks returned by the available sources."])
     for day in week.days():
         iso = day.isoformat()
         macros = sorted(by_day_macro.get(iso, []), key=lambda e: e.sort_key)
@@ -209,7 +220,8 @@ def build_schedule_message(week: Week,
         lines.append("US holidays use local observed dates; market schedules vary. Crypto trades 24/7.")
     if "not fully covered" in coverage:
         lines.append(coverage)
-    lines.append(SCHEDULE_FOOTNOTE)
+    if macro_events or unlock_events:
+        lines.append(SCHEDULE_FOOTNOTE)
     return "\n".join(lines)
 
 
@@ -249,8 +261,9 @@ def build_digest(week: Week,
                  macro_events: Sequence[MacroEvent],
                  unlock_events: Sequence[UnlockEvent],
                  macro_analyses: Sequence[MacroAnalysis],
-                 unlock_analyses: Sequence[UnlockAnalysis]) -> list[str]:
+                 unlock_analyses: Sequence[UnlockAnalysis],
+                 availability: dict[str, bool] | None = None) -> list[str]:
     """The calendar followed by optional, data-driven notes."""
-    schedule = build_schedule_message(week, macro_events, unlock_events)
+    schedule = build_schedule_message(week, macro_events, unlock_events, availability)
     notes = build_weekly_notes(macro_events, unlock_events)
     return [schedule, notes] if notes else [schedule]

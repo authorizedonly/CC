@@ -57,7 +57,7 @@ outputs/preview/
 |---|---|
 | `--week next\|current\|YYYY-MM-DD` | Reporting week. Default `next` = the next Monday-to-Sunday not yet started, evaluated in WIB. |
 | `--dry-run` | Validate and analyse, print outputs to stdout, write nothing. |
-| `--refresh-data` | Bypass the local cache and re-fetch live data (falls back to cache/snapshot if unreachable). |
+| `--refresh-data` | Bypass the local cache and re-fetch live data (falls back to an exact-week snapshot if unreachable). |
 | `--offline` | Never touch the network; use the cache or verified snapshot only. |
 | `--preview` | Generate files, then print schedule + analysis + outlook. |
 | `--show` | Print every Discord message in full, with its serialised size. Exits without sending. |
@@ -65,7 +65,7 @@ outputs/preview/
 | `--status` | Print provider/Discord status as JSON and exit. |
 | `--config PATH` | Use an alternative `config.json`. |
 
-Exit codes: `0` success · `1` validation error · `2` publish failure.
+Exit codes: `0` success · `1` validation error or unavailable dataset · `2` publish failure.
 
 ---
 
@@ -138,13 +138,30 @@ live fetch.
 
 Resolution order per dataset:
 
-1. **Live HTTP** — Finnhub (macro) / DefiLlama (unlocks), only when a key is set
-   and the host is reachable.
-2. **Local cache** — `data/cache/`, fresh within `providers.cache_ttl_hours`.
-3. **Verified snapshot** — covers the requested week, or the most recent one
-   available (flagged as possibly stale).
+1. **Live HTTP** — Finnhub macro economic calendar, when configured with an
+   API key and a plan entitled to that endpoint. The provider's country codes
+   are normalized and the complete WIB week is requested. Offset-free timestamps
+   are interpreted as UTC; confirm this assumption with Finnhub for your plan.
+2. **Local cache** — valid data in `data/cache/`, fresh within
+   `providers.cache_ttl_hours` for the requested week.
+3. **Verified snapshot** — an exact-week file under `data/verified/`.
 
-If none apply, the run **fails loudly** rather than fabricating data.
+The previous unlock endpoint/adapter was not compatible with DefiLlama's
+[documented Pro emissions API](https://github.com/DefiLlama/api-docs/blob/main/llms-pro.txt).
+It is disabled until its response is properly supported and verified. There is
+currently no working live unlock adapter: an exact-week verified unlock
+snapshot or a compatible fresh cache is needed. A Finnhub key by itself does
+not provide unlock data. The bundled macro and unlock snapshots cover only
+23–29 November 2026; they cannot supply other weeks.
+
+When either source is missing, invalid or unavailable, Discord gets an explicit
+**data incomplete** message and any available events, not a fabricated zero.
+The PNG and local outlook are withheld in this case. The run exits nonzero so
+GitHub Actions alerts operators; check the action log and configure an entitled
+macro source and supply an exact-week verified unlock snapshot. `--show` and
+`--dry-run` are offline previews, so they cannot verify live provider access.
+A zero is shown only for an available dataset that returned no matching events.
+This is a fail-safe, not a guarantee that third-party calendars are complete.
 
 ### Data-quality labels
 
@@ -295,9 +312,9 @@ Coverage highlights — these are the failure modes that actually bite:
 
 ## Known limitations
 
-* **No live key configured in this environment.** Outbound HTTP is blocked
-  here, so the run used the verified snapshots. Set `FINNHUB_API_KEY` (or add a
-  provider adapter) to go live; the code path already exists.
+* **Live data is not guaranteed.** Finnhub requires an entitled key, while the
+  unlock adapter is not yet implemented for DefiLlama's Pro API. Missing data is
+  reported and the outlook and image withheld rather than filled with guesses.
 * **Consensus coverage is thin.** Where providers publish no consensus, the
   calendar says so instead of guessing — which means several cards read
   `Est N/A`.
