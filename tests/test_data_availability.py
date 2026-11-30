@@ -146,3 +146,37 @@ def test_unrecognized_live_unlock_payload_never_becomes_success(tmp_path, monkey
     monkeypatch.setattr(p, "fetch_unlocks_defillama", lambda *a: FetchResult([{"name": "test"}], "http:defillama"))
     result = resolve_dataset(config(tmp_path), "unlocks", WEEK.label)
     assert not result.available and result.origin == "unavailable"
+
+
+def test_finnhub_missing_key_is_diagnostic_without_disclosing_secret(tmp_path, monkeypatch):
+    import src.providers as p
+    cfg = config(tmp_path)
+    cfg._data["providers"]["finnhub_key_env"] = "TEST_FINNHUB_KEY"
+    monkeypatch.delenv("TEST_FINNHUB_KEY", raising=False)
+    result = p.resolve_dataset(cfg, "macro", WEEK.label)
+    assert not result.available
+    assert "Finnhub API key is not configured" in result.note
+
+
+def test_finnhub_http_failure_reports_only_status_not_credentials(tmp_path, monkeypatch):
+    import src.providers as p
+    cfg = config(tmp_path)
+    cfg._data["providers"]["finnhub_key_env"] = "TEST_FINNHUB_KEY"
+    secret = "private-token-should-not-appear"
+    monkeypatch.setenv("TEST_FINNHUB_KEY", secret)
+
+    def fail(url, **kwargs):
+        assert secret in url
+        raise p.ProviderError("http", 403)
+
+    monkeypatch.setattr(p, "_http_json", fail)
+    result = p.resolve_dataset(cfg, "macro", WEEK.label)
+    assert not result.available
+    assert "HTTP 403" in result.note
+    assert secret not in result.note and "token=" not in result.note
+
+
+def test_unlock_diagnostic_explains_unimplemented_live_adapter(tmp_path):
+    result = resolve_dataset(config(tmp_path), "unlocks", WEEK.label)
+    assert not result.available
+    assert "No supported live unlock adapter" in result.note

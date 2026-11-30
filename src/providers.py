@@ -42,7 +42,12 @@ class FetchResult:
 
 
 class ProviderError(RuntimeError):
-    pass
+    """Safe provider failure category. Never retain a URL or response body."""
+
+    def __init__(self, category: str, status: int | None = None):
+        super().__init__(category)
+        self.category = category
+        self.status = status
 
 
 def _http_json(url: str, headers: dict[str, str] | None = None, timeout: int = 20) -> dict:
@@ -51,8 +56,12 @@ def _http_json(url: str, headers: dict[str, str] | None = None, timeout: int = 2
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError) as exc:
-        raise ProviderError(f"{type(exc).__name__}: {exc}") from exc
+    except urllib.error.HTTPError as exc:
+        raise ProviderError("http", exc.code) from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise ProviderError("network") from exc
+    except (ValueError, UnicodeError) as exc:
+        raise ProviderError("invalid_json") from exc
 
 
 def host_reachable(url: str, timeout: int = 6) -> bool:
@@ -76,17 +85,24 @@ FINNHUB_URL = ("https://finnhub.io/api/v1/calendar/economic"
                "?from={frm}&to={to}&token={token}")
 
 
-def fetch_macro_finnhub(cfg: Config, start: datetime, end: datetime) -> Optional[FetchResult]:
+def fetch_macro_finnhub(cfg: Config, start: datetime, end: datetime) -> FetchResult:
+    def unavailable(note: str) -> FetchResult:
+        return FetchResult(payload={}, origin="unavailable", note=note, available=False)
+
     token = cfg.secret("providers.finnhub_key_env")
     if not token:
-        return None
+        return unavailable("Finnhub API key is not configured in this run.")
     url = FINNHUB_URL.format(frm=start.date().isoformat(), to=end.date().isoformat(), token=token)
-    if not host_reachable("https://finnhub.io"):
-        return None
     try:
         payload = _http_json(url, timeout=int(cfg.get("providers.http_timeout_seconds", 20)))
-    except (ProviderError, OSError, TimeoutError):
-        return None
+    except ProviderError as exc:
+        if exc.category == "http" and isinstance(exc.status, int):
+            return unavailable(f"Finnhub returned HTTP {exc.status}; check access and provider status.")
+        if exc.category == "invalid_json":
+            return unavailable("Finnhub returned invalid JSON.")
+        return unavailable("Finnhub request failed due to a network or timeout error.")
+    except (OSError, TimeoutError):
+        return unavailable("Finnhub request failed due to a network or timeout error.")
     return FetchResult(payload=payload, origin="http:finnhub",
                        note="Live Finnhub economic calendar", is_live=True)
 
@@ -152,6 +168,7 @@ def resolve_dataset(cfg: Config, kind: str, week_label: str,
     ttl = float(cfg.get("providers.cache_ttl_hours", 12))
     cache_file = _cache_path(cfg, kind, week_label)
 
+    failure_note = "Live fetching was not attempted."
     if allow_live:
         live: Optional[FetchResult] = None
         if kind == "macro":
@@ -163,6 +180,14 @@ def resolve_dataset(cfg: Config, kind: str, week_label: str,
             mode = cfg.get("providers.unlocks", "auto")
             if mode in {"auto", "defillama"}:
                 live = fetch_unlocks_defillama(cfg)
+                if live is None:
+                    failure_note = "No supported live unlock adapter is configured."
+        if live and not live.available:
+            failure_note = live.note or "Live provider unavailable."
+        elif live and not _valid_shape(kind, live.payload):
+            failure_note = "Live provider returned an unrecognized response."
+        elif live is None and kind == "macro":
+            failure_note = "No live macro provider was available."
         if live and live.available and _valid_shape(kind, live.payload):
             cache_file.parent.mkdir(parents=True, exist_ok=True)
             cache_file.write_text(json.dumps(live.payload, indent=2), encoding="utf-8")
@@ -190,7 +215,7 @@ def resolve_dataset(cfg: Config, kind: str, week_label: str,
 
     empty = {"events" if kind == "macro" else "unlocks": []}
     return FetchResult(payload=empty, origin="unavailable", available=False,
-                       note="No usable live source, fresh cache, or exact-week snapshot.")
+                       note=f"{failure_note} No usable fresh cache or exact-week snapshot.")
 
 
 def _week_bounds_from_label(week_label: str) -> tuple[datetime, datetime]:
