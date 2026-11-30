@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Optional
 from datetime import datetime, timezone
+import math
 
 from .event_normalizer import MacroEvent, Provenance, classify_macro_importance
 from .providers import FetchResult
@@ -53,7 +54,7 @@ SHORT_NAMES = {
 _US_HIGH_PRIORITY_TOKEN = ("cpi", "payroll", "pce", "gdp", "fomc", "unemploy",
                            "pmi", "retail sales", "ppi", "jolts", "claims",
                            "beige", "durable", "confidence", "sentiment",
-                           "industrial production", "home sales")
+                           "industrial production", "home sales", "fed interest rate", "fed monetary policy")
 
 #: Non-US economies whose releases can move global risk appetite. Anything
 #: else is excluded rather than padding the calendar.
@@ -172,13 +173,88 @@ def _from_finnhub_item(item: dict[str, Any]) -> Optional[MacroEvent]:
     )
 
 
+BIQUOTE_COUNTRIES = {
+    "US": ("United States", "US"), "EU": ("Euro Area", "EU"),
+    "DE": ("Germany", "DE"), "GB": ("United Kingdom", "UK"),
+    "JP": ("Japan", "JP"), "CN": ("China", "CN"), "ID": ("Indonesia", "ID"),
+}
+
+
+def _biquote_relevant(item: dict[str, Any]) -> bool:
+    name = item.get("name")
+    country = BIQUOTE_COUNTRIES.get(item.get("countryCode"), ("", ""))[0]
+    if not isinstance(name, str):
+        return False
+    extra_us = ("average hourly earnings", "nonfarm", "non-farm", "personal consumption expenditure")
+    return _is_relevant(name, country) or (country == "United States" and any(k in name.lower() for k in extra_us))
+
+
+def biquote_unplaced_count(result: FetchResult) -> int:
+    """Non-exact source dates have no reliably convertible WIB date/time."""
+    return sum(1 for row in result.payload.get("biquote_events", [])
+               if _biquote_relevant(row) and row.get("timeMode") != "exact")
+
+
+def _biquote_value(value: Any, unit: Any, multiplier: Any) -> Optional[str]:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError("Invalid biquote numeric value")
+    suffix = {"thousands": "K", "millions": "M", "billions": "B", "trillions": "T"}.get(multiplier, "")
+    if multiplier not in (None, "none", "thousands", "millions", "billions", "trillions"):
+        raise ValueError("Unknown biquote multiplier")
+    unit_suffix = {"percent": "%", "usd": " USD", "currency": "", "none": "", None: ""}.get(unit)
+    # Preserve unknown source units explicitly instead of inventing a conversion.
+    if unit_suffix is None:
+        if not isinstance(unit, str):
+            raise ValueError("Invalid biquote unit")
+        unit_suffix = " " + unit
+    return f"{value}{suffix}{unit_suffix}"
+
+
+def _from_biquote_item(item: dict[str, Any]) -> Optional[MacroEvent]:
+    if not _biquote_relevant(item) or item.get("timeMode") != "exact":
+        return None
+    name = item["name"]
+    country, country_code = BIQUOTE_COUNTRIES[item["countryCode"]]
+    importance = str(item.get("importance", "")).upper()
+    if importance not in {"HIGH", "MEDIUM", "LOW"}:
+        raise ValueError("Invalid biquote impact")
+    source_url = item.get("sourceUrl")
+    if not isinstance(source_url, str) or not source_url.startswith(("https://", "http://")):
+        source_url = "https://biquote.io/guides/economic-calendar-api.html"
+    provider_id = item.get("id")
+    if not isinstance(provider_id, str) or not provider_id:
+        raise ValueError("Missing biquote event id")
+    unit, multiplier = item.get("unit"), item.get("multiplier")
+    return MacroEvent(
+        event_name=name, short_name=name, country=country, country_code=country_code,
+        timestamp_utc=utc_iso(item["time"]), date_wib="",
+        previous=_biquote_value(item.get("previous"), unit, multiplier),
+        forecast=_biquote_value(item.get("forecast"), unit, multiplier),
+        actual=_biquote_value(item.get("actual"), unit, multiplier),
+        unit=unit or "", importance=importance, period=item.get("period"),
+        event_id="biquote:" + provider_id,
+        provenance=Provenance(source_name="biquote economic calendar", source_url=source_url,
+            data_quality="SINGLE-SOURCE", forecast_source="biquote" if item.get("forecast") is not None else None,
+            previous_source="biquote" if item.get("previous") is not None else None,
+            missing_fields=[f for f in ("forecast", "previous") if item.get(f) is None],
+            notes="Via biquote; upstream source: " + str(item.get("source") or "not provided")),
+    )
+
+
 def collect_macro_events(result: FetchResult, week: Week,
                          require_time: bool = False) -> list[MacroEvent]:
     """Normalize provider rows into MacroEvents inside ``week`` (WIB)."""
     payload = result.payload
     events: list[MacroEvent] = []
 
-    if "events" in payload:                      # verified snapshot shape
+    if "biquote_events" in payload:
+        for item in payload["biquote_events"]:
+            ev = _from_biquote_item(item)
+            if ev is not None and week.contains(to_wib(ev.timestamp_utc).date()):
+                events.append(ev)
+    elif "events" in payload:                    # verified snapshot shape
         for item in payload["events"]:
             ev = _from_snapshot_item(item)
             if week.contains(to_wib(ev.timestamp_utc or ev.date_wib + "T00:00:00+07:00").date()):

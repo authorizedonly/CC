@@ -27,7 +27,8 @@ from src.calendar_renderer import render_week
 from src.config import Config
 from src.coinmarketcal import EventSearch, fetch_unlock_mentions, format_mentions
 from src.discord_publisher import DiscordPublisher
-from src.economic_calendar import collect_macro_events, group_by_day as macro_by_day
+from src.economic_calendar import (collect_macro_events, biquote_unplaced_count,
+                                   group_by_day as macro_by_day)
 from src.event_normalizer import MacroEvent, UnlockEvent
 from src.fundamental_analysis import (
     analyze_macro_events,
@@ -77,8 +78,13 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
 
     # A malformed source is unavailable, not a verified empty week. Keep the
     # other dataset independently useful and never publish partial rows.
+    unplaced = 0
     try:
         macro_events: list[MacroEvent] = collect_macro_events(macro_res, week)
+        unplaced = biquote_unplaced_count(macro_res)
+        if unplaced:
+            macro_res.available = False
+            macro_res.note += f" {unplaced} relevant event(s) have no exact time; WIB date cannot be confirmed."
     except (ValueError, TypeError, KeyError, OverflowError, AttributeError):
         macro_events = []
         macro_res.available = False
@@ -103,6 +109,7 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
 
     return {
         "macro_events": macro_events,
+        "macro_unplaced_count": unplaced,
         "holidays": holidays,
         "holiday_coverage": holiday_coverage,
         "availability": {"macro": macro_res.available, "unlocks": unlock_res.available},
@@ -145,6 +152,11 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     # Discord gets the calendar and, only when useful, a short contextual note.
     digest = build_digest(week, assets["macro_events"], assets["unlock_events"],
                           assets["macro_analyses"], assets["unlock_analyses"], availability)
+    if any(event.provenance.source_name == "biquote economic calendar" for event in assets["macro_events"]):
+        digest[0] += "\n\nMacro data: biquote · coverage may be incomplete."
+    if assets.get("macro_unplaced_count"):
+        digest[0] += (f"\n{assets['macro_unplaced_count']} relevant macro event(s) omitted: "
+                      "source timing is not precise enough to confirm a WIB date.")
     mentions = assets.get("coinmarketcal", EventSearch())
     mentions_text = format_mentions(mentions)
     if mentions_text:
@@ -231,6 +243,7 @@ def completion_report(cfg: Config, week, assets: dict, outputs: dict,
     macro_events = assets["macro_events"]
     unlock_events = assets["unlock_events"]
     missing = sum(1 for e in macro_events if not e.forecast)
+    availability = assets.get("availability", {"macro": True, "unlocks": True})
     quality_counts: dict[str, int] = {}
     for e in macro_events:
         quality_counts[e.provenance.data_quality] = quality_counts.get(e.provenance.data_quality, 0) + 1
@@ -244,11 +257,11 @@ def completion_report(cfg: Config, week, assets: dict, outputs: dict,
         f"Reporting period    : {week.monday:%Y-%m-%d} .. {week.sunday:%Y-%m-%d} "
         f"({week.display_title}, {week_display(week)})",
         f"Timezone            : Asia/Jakarta (WIB, UTC+7)",
-        f"Macro events        : {len(macro_events)} "
+        f"Macro events        : {len(macro_events) if availability.get('macro') else str(len(macro_events)) + ' (partial / unavailable)'} "
         f"(HIGH {sum(1 for e in macro_events if e.importance == 'HIGH')}, "
         f"MEDIUM {sum(1 for e in macro_events if e.importance == 'MEDIUM')}, "
         f"LOW {sum(1 for e in macro_events if e.importance == 'LOW')})",
-        f"Token unlock events : {len(unlock_events)}",
+        f"Token unlock events : {len(unlock_events) if availability.get('unlocks') else 'unavailable'}",
         f"Distinct sources    : {outputs['manifest']['source_count']}",
         f"No consensus published: {missing} (rendered as 'Est: not published', never estimated)",
         f"Data quality        : {', '.join(f'{k}={v}' for k, v in sorted(quality_counts.items()))}",
@@ -278,7 +291,10 @@ def completion_report(cfg: Config, week, assets: dict, outputs: dict,
         for f in findings:
             lines.append(f"  - [{f['severity'].upper()}] {f['message']}")
     else:
-        lines.append("Validation findings : none (all events structurally valid)")
+        if macro_events or unlock_events:
+            lines.append("Validation findings : none (available events structurally valid)")
+        else:
+            lines.append("Validation findings : none (no events were available for validation)")
 
     lines += [
         "",
