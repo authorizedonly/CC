@@ -43,4 +43,12 @@ jobs:
           DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID }}
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           COINMARKETCAL_API_KEY: ${{ secrets.COINMARKETCAL_API_KEY }}
-        run: python run_calendar.py --week next --publish
+        run: |
+          set +e
+          python run_calendar.py --week next --publish 2>&1 | tee /tmp/calendar-run.log
+          result=${PIPESTATUS[0]}
+          set -e
+          if [ "$result" -ne 0 ]; then
+            python -c 'from pathlib import Path; lines=Path("/tmp/calendar-run.log").read_text().splitlines(); keys=("reporting week", "data unavailable:", "Macro events", "Token unlock events", "Data origins", "unlocks=", "Discord publishing"); selected=[line for i,line in enumerate(lines) if any(k in line for k in keys) or (i and "Discord transport" in lines[i-1])]; text="\n".join(selected)[:10000].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error title=Calendar run incomplete::" + text)'
+          fi
+          exit "$result"
