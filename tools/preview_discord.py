@@ -376,7 +376,8 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = f"{week.monday}_{week.sunday}"
 
-    ansi = build_schedule_ansi(week, assets["macro_events"], assets["unlock_events"])
+    ansi = build_schedule_ansi(week, assets["macro_events"], assets["unlock_events"],
+                               availability=assets["availability"])
     chunks = split_schedule_for_discord(ansi, 1900, fence_lang="ansi")
     made = render(chunks, "MAINFRAME · CRYPTO CALENDAR",
                   out_dir / f"discord_preview_schedule_{stamp}.png",
@@ -385,6 +386,8 @@ def main() -> int:
     if args.all:
         analysis = build_analysis_markdown(
             week, assets["macro_analyses"], assets["unlock_analyses"], assets["findings"])
+        if not all(assets["availability"].values()):
+            analysis = "Data incomplete: available-source analysis only.\n\n" + analysis
         from src.text_report import chunk_analysis_for_discord
         made += render(chunk_analysis_for_discord(analysis, 1900),
                        "DISCORD PREVIEW · ANALYSIS",
@@ -394,7 +397,8 @@ def main() -> int:
     if args.digest or args.all:
         from src.digest import build_digest
         msgs = build_digest(week, assets["macro_events"], assets["unlock_events"],
-                            assets["macro_analyses"], assets["unlock_analyses"])
+                            assets["macro_analyses"], assets["unlock_analyses"],
+                            availability=assets["availability"])
         from src.text_report import chunk_analysis_for_discord, discord_payload_size
         limit = int(cfg.get("discord.max_message_chars", 1900))
         for i, msg in enumerate(msgs, 1):

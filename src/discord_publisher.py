@@ -184,7 +184,8 @@ class DiscordPublisher:
                 outlook_md: str,
                 enabled: bool,
                 schedule_ansi: Optional[str] = None,
-                digest: Optional[Sequence[str]] = None) -> PublishResult:
+                digest: Optional[Sequence[str]] = None,
+                include_image: bool = True) -> PublishResult:
         if not enabled:
             return PublishResult(attempted=False, ok=True,
                                  skipped_reason="Publishing disabled (--publish not passed or auto_post=false)")
@@ -202,7 +203,7 @@ class DiscordPublisher:
             return PublishResult(attempted=False, ok=False,
                                  skipped_reason="Discord calendar payload is missing")
 
-        post_image = bool(self.cfg.get("discord.post_image", True))
+        post_image = bool(self.cfg.get("discord.post_image", True)) and include_image
         if post_image and (not image_path or not image_path.is_file()):
             return PublishResult(attempted=False, ok=False,
                                  skipped_reason="Calendar image is missing; nothing was sent")

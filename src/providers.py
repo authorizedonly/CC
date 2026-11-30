@@ -4,16 +4,16 @@ Every provider is *optional*. Resolution order for each dataset:
 
     1. Live HTTP API   (only if a key is configured AND the host is reachable)
     2. Local JSON cache (fresh within cache_ttl_hours)
-    3. Verified snapshot shipped with the repo (data/verified/*.json)
+    3. Exact-week verified snapshot shipped with the repo (data/verified/*.json)
 
 Step 3 exists because the brief requires output that is real and traceable in
 an environment where no economic-calendar API key has been supplied yet. A
 snapshot is clearly labelled as such in the manifest — it is never passed off
 as a live fetch.
 
-No endpoint is invented here: FINNHUB and TRADING ECONOMICS paths below are
-their documented public endpoints. If a key is absent, they are skipped
-silently (and reported), not attempted.
+Finnhub's economic calendar requires an entitled API key. The old unlock
+adapter did not match DefiLlama's documented Pro response and is disabled;
+no undocumented endpoint is substituted.
 """
 
 from __future__ import annotations
@@ -38,6 +38,7 @@ class FetchResult:
     origin: str          # "http:<provider>" | "cache" | "snapshot"
     note: str = ""
     is_live: bool = False
+    available: bool = True
 
 
 class ProviderError(RuntimeError):
@@ -84,30 +85,22 @@ def fetch_macro_finnhub(cfg: Config, start: datetime, end: datetime) -> Optional
         return None
     try:
         payload = _http_json(url, timeout=int(cfg.get("providers.http_timeout_seconds", 20)))
-    except ProviderError:
+    except (ProviderError, OSError, TimeoutError):
         return None
     return FetchResult(payload=payload, origin="http:finnhub",
                        note="Live Finnhub economic calendar", is_live=True)
 
 
 # ---------------------------------------------------------------------------
-# Unlock provider: DefiLlama unlocks page is HTML, but the JSON mirror used by
-# their dashboard is documented at api.llama.fi. We keep a narrow adapter.
+# Unlock provider
 # ---------------------------------------------------------------------------
-
-DEFILLAMA_EMISSIONS = "https://api.llama.fi/emissions"
-
+# DefiLlama documents emissions as a Pro API returning an array, not the
+# {"unlocks": [...]} shape consumed by our snapshot adapter. Do not call the
+# old undocumented free endpoint or cache that response as if it were usable.
+# See https://github.com/DefiLlama/api-docs/blob/main/llms-pro.txt
 
 def fetch_unlocks_defillama(cfg: Config) -> Optional[FetchResult]:
-    if not host_reachable("https://api.llama.fi"):
-        return None
-    try:
-        payload = _http_json(DEFILLAMA_EMISSIONS,
-                             timeout=int(cfg.get("providers.http_timeout_seconds", 20)))
-    except ProviderError:
-        return None
-    return FetchResult(payload=payload, origin="http:defillama",
-                       note="Live DefiLlama emissions/unlock feed", is_live=True)
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -115,13 +108,17 @@ def fetch_unlocks_defillama(cfg: Config) -> Optional[FetchResult]:
 # ---------------------------------------------------------------------------
 
 def _snapshot_candidates(kind: str, week_label: str) -> list[Path]:
+    # Another week's snapshot cannot establish this week's coverage.
     exact = VERIFIED_DIR / f"{kind}_snapshot_{week_label}.json"
-    if exact.exists():
-        return [exact]
-    # Fall back to the most recent snapshot so a missing week is explicit,
-    # not silently replaced with fabricated data.
-    matches = sorted(VERIFIED_DIR.glob(f"{kind}_snapshot_*.json"), reverse=True)
-    return matches
+    return [exact] if exact.exists() else []
+
+
+def _valid_shape(kind: str, payload: Any) -> bool:
+    if not isinstance(payload, dict):
+        return False
+    keys = ("events", "economicCalendar") if kind == "macro" else ("unlocks",)
+    return any(isinstance(payload.get(key), list) and
+               all(isinstance(row, dict) for row in payload[key]) for key in keys)
 
 
 def _cache_path(cfg: Config, kind: str, week_label: str) -> Path:
@@ -166,33 +163,44 @@ def resolve_dataset(cfg: Config, kind: str, week_label: str,
             mode = cfg.get("providers.unlocks", "auto")
             if mode in {"auto", "defillama"}:
                 live = fetch_unlocks_defillama(cfg)
-        if live:
+        if live and live.available and _valid_shape(kind, live.payload):
             cache_file.parent.mkdir(parents=True, exist_ok=True)
             cache_file.write_text(json.dumps(live.payload, indent=2), encoding="utf-8")
             return live
 
     if not bypass_cache and _cache_is_fresh(cache_file, ttl):
-        return FetchResult(payload=_read_json(cache_file), origin="cache",
-                           note=f"Local cache (fresh < {ttl:g}h)", is_live=False)
+        try:
+            cached = _read_json(cache_file)
+        except (ValueError, OSError):
+            cached = None
+        if _valid_shape(kind, cached):
+            return FetchResult(payload=cached, origin="cache",
+                               note=f"Local cache (fresh < {ttl:g}h)", is_live=False)
 
     candidates = _snapshot_candidates(kind, week_label)
-    if not candidates:
-        raise ProviderError(
-            f"No live provider, no fresh cache and no verified snapshot for {kind} "
-            f"({week_label}). Refusing to fabricate data."
-        )
-    path = candidates[0]
-    payload = _read_json(path)
-    note = f"Verified snapshot {path.name}"
-    if path.name != f"{kind}_snapshot_{week_label}.json":
-        note += f" (does not cover {week_label} exactly — treat as stale)"
-    return FetchResult(payload=payload, origin="snapshot", note=note, is_live=False)
+    if candidates:
+        path = candidates[0]
+        try:
+            payload = _read_json(path)
+        except (ValueError, OSError):
+            payload = None
+        if _valid_shape(kind, payload):
+            return FetchResult(payload=payload, origin="snapshot",
+                               note=f"Verified snapshot {path.name}", is_live=False)
+
+    empty = {"events" if kind == "macro" else "unlocks": []}
+    return FetchResult(payload=empty, origin="unavailable", available=False,
+                       note="No usable live source, fresh cache, or exact-week snapshot.")
 
 
 def _week_bounds_from_label(week_label: str) -> tuple[datetime, datetime]:
     start_s, _, end_s = week_label.partition("_to_")
-    start = datetime.fromisoformat(start_s).replace(tzinfo=timezone.utc)
-    end = datetime.fromisoformat(end_s).replace(tzinfo=timezone.utc)
+    from .timezone_handler import wib
+    # The API takes inclusive UTC calendar dates. WIB Monday starts on Sunday
+    # UTC; request both boundary dates, then filter exactly after normalization.
+    start = datetime.fromisoformat(start_s).replace(tzinfo=wib()).astimezone(timezone.utc)
+    end = (datetime.fromisoformat(end_s).replace(tzinfo=wib()) + timedelta(days=1) -
+           timedelta(microseconds=1)).astimezone(timezone.utc)
     return start, end
 
 
@@ -215,7 +223,8 @@ def provider_status_report(cfg: Config) -> list[dict]:
         {
             "dataset": "unlocks",
             "preferred": cfg.get("providers.unlocks", "auto"),
-            "defillama_reachable_last_check": None,
+            "live_adapter_configured": False,
+            "note": "DefiLlama emissions is a Pro API and is not yet adapted; use an exact-week verified snapshot.",
         },
     ]
 

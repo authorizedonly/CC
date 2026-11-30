@@ -154,7 +154,8 @@ def _row(label: str, value: str, aside: str = "") -> list[str]:
 def build_schedule_markdown(week: Week,
                             macro_events: Sequence[MacroEvent],
                             unlock_events: Sequence[UnlockEvent],
-                            color: bool = False) -> str:
+                            color: bool = False,
+                            availability: dict[str, bool] | None = None) -> str:
     """Compact desk-card schedule: one line per event, grouped by category.
 
     Each day is ordered UNLOCK -> FED -> INFL -> JOBS -> GROWTH -> HOUSING ->
@@ -189,6 +190,14 @@ def build_schedule_markdown(week: Week,
         c(f"{len(unlock_events)} unlocks · {len(macro_events)} macro releases", DIM),
         "",
     ]
+
+    availability = availability or {"macro": True, "unlocks": True}
+    if not all(availability.values()):
+        lines[2] = " · ".join([
+            f"{len(unlock_events)} unlocks" if availability.get("unlocks", False) else "unlocks unavailable",
+            f"{len(macro_events)} macro releases" if availability.get("macro", False) else "macro unavailable",
+        ])
+        lines.extend(["Data incomplete: unavailable sources are not zero events.", ""])
 
     for day in week.days():
         iso = day.isoformat()
@@ -265,14 +274,16 @@ def build_schedule_markdown(week: Week,
 
 def build_schedule_ansi(week: Week,
                         macro_events: Sequence[MacroEvent],
-                        unlock_events: Sequence[UnlockEvent]) -> str:
+                        unlock_events: Sequence[UnlockEvent],
+                        availability: dict[str, bool] | None = None) -> str:
     """The coloured schedule body, WITHOUT fences.
 
     Fencing is owned by `split_schedule_for_discord(..., fence_lang="ansi")` so a
     chunk can close and re-open its own block. Adding fences here produced
     messages with nested, unbalanced ``` pairs.
     """
-    return build_schedule_markdown(week, macro_events, unlock_events, color=True)
+    return build_schedule_markdown(week, macro_events, unlock_events, color=True,
+                                   availability=availability)
 
 
 # ---------------------------------------------------------------------------

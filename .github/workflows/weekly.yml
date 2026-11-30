@@ -35,5 +35,7 @@ jobs:
       - name: Generate and publish
         env:
           MAINFRAME_DISCORD_WEBHOOK: ${{ secrets.MAINFRAME_DISCORD_WEBHOOK }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID }}
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
         run: python run_calendar.py --week next --publish

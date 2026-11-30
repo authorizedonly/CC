@@ -41,7 +41,6 @@ def main() -> int:
 
     import run_calendar
     from src.config import Config
-    from src.digest import build_digest
     from src.text_report import (chunk_analysis_for_discord, discord_payload_size,
                                  split_schedule_for_discord)
     from src.timezone_handler import resolve_week
@@ -58,8 +57,7 @@ def main() -> int:
     # previews sitting next to them.
     outputs = run_calendar.write_outputs(cfg, week, assets)
 
-    digest = build_digest(week, assets["macro_events"], assets["unlock_events"],
-                          assets["macro_analyses"], assets["unlock_analyses"])
+    digest = outputs["digest"]
 
     made: list[Path] = []
     checks: list[tuple[str, str]] = []
@@ -110,9 +108,10 @@ def main() -> int:
     index = [
         f"# Preview set — {week.label}",
         "",
-        "Calendar and notes previews use Discord payloads. The generated calendar PNG "
-        "is uploaded last without a caption. Analysis, outlook and the full schedule "
-        "card are local report previews and are not posted.",
+        ("Calendar and notes previews use Discord payloads. " +
+         ("The generated calendar PNG is uploaded last without a caption. "
+          if outputs["image_available"] else "The calendar PNG is withheld because data is incomplete. ") +
+         "Analysis, outlook and the full schedule card are local report previews and are not posted."),
         "",
         "## Sizes",
         "",
