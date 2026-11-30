@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from src.calendar_renderer import render_week
 from src.config import Config
+from src.coinmarketcal import EventSearch, fetch_unlock_mentions, format_mentions
 from src.discord_publisher import DiscordPublisher
 from src.economic_calendar import collect_macro_events, group_by_day as macro_by_day
 from src.event_normalizer import MacroEvent, UnlockEvent
@@ -72,6 +73,8 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
     unlock_res = resolve_dataset(cfg, "unlocks", week.label,
                                  allow_live=not offline, bypass_cache=refresh)
 
+    mentions = fetch_unlock_mentions(cfg, week.label) if not offline else EventSearch()
+
     # A malformed source is unavailable, not a verified empty week. Keep the
     # other dataset independently useful and never publish partial rows.
     try:
@@ -104,6 +107,7 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
         "holiday_coverage": holiday_coverage,
         "availability": {"macro": macro_res.available, "unlocks": unlock_res.available},
         "unlock_events": unlock_events,
+        "coinmarketcal": mentions,
         "macro_analyses": macro_analyses,
         "unlock_analyses": unlock_analyses,
         "outlook": outlook,
@@ -141,6 +145,11 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     # Discord gets the calendar and, only when useful, a short contextual note.
     digest = build_digest(week, assets["macro_events"], assets["unlock_events"],
                           assets["macro_analyses"], assets["unlock_analyses"], availability)
+    mentions = assets.get("coinmarketcal", EventSearch())
+    mentions_text = format_mentions(mentions)
+    if mentions_text:
+        digest.append(mentions_text)
+        schedule_md += "\n\n" + mentions_text + "\n"
     outlook_md = assets["outlook"].to_markdown(week_display(week))
 
     if not complete:
@@ -172,6 +181,8 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     normalized = {
         "week": week.label,
         "dataset_availability": availability,
+        "coinmarketcal_mentions": {"attempted": mentions.attempted, "ok": mentions.ok,
+                                   "note": mentions.note, "events": mentions.events},
         "week_display": week.display_title,
         "generated_at_wib": wib_iso(now_wib()),
         "macro_events": [e.to_dict() for e in assets["macro_events"]],

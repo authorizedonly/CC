@@ -154,6 +154,19 @@ snapshot or a compatible fresh cache is needed. A Finnhub key by itself does
 not provide unlock data. The bundled macro and unlock snapshots cover only
 23–29 November 2026; they cannot supply other weeks.
 
+CoinMarketCal Free can additionally search for **possible unlock event titles**.
+Set `COINMARKETCAL_API_KEY` as an environment variable or GitHub Actions secret.
+The provider is queried with the requested week and the `unlock` keyword; it
+returns a separate, labelled list with source links and source-displayed dates.
+Free covers the next 7 days and top 100 coins with a 24-hour delay. It does not
+provide unlock categories, amounts, or a complete calendar. Search matches can
+be unrelated or incomplete and cannot establish that no unlocks exist. Estimated
+or range dates remain exactly as displayed by the source rather than being
+converted to a precise WIB date. The list never marks the structured unlock
+source available or supplies the image/outlook. API failures and missing keys are
+reported without exposing credentials. Offline previews do not query the API.
+Check CoinMarketCal's current usage terms for your intended Discord use.
+
 When either source is missing, invalid or unavailable, Discord gets an explicit
 **data incomplete** message and any available events, not a fabricated zero.
 The PNG and local outlook are withheld in this case. The run exits nonzero so

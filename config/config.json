@@ -15,6 +15,7 @@
     "http_timeout_seconds": 20,
     "cache_ttl_hours": 12,
     "finnhub_key_env": "FINNHUB_API_KEY",
+    "coinmarketcal_key_env": "COINMARKETCAL_API_KEY",
     "tradingeconomics_key_env": "TRADINGECONOMICS_API_KEY",
     "fred_key_env": "FRED_API_KEY"
   },
