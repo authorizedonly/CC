@@ -63,7 +63,9 @@ def test_bypass_cache_skips_a_fresh_cache(tmp_path, monkeypatch):
     import src.providers as providers
 
     cfg = Config.load()
+    cfg._data["paths"]["data"] = str(tmp_path / "data")
     cache = cfg.path_for("data") / "cache" / f"macro_{WEEK.label}.json"
+    cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text('{"events": [], "_marker": "stale"}', encoding="utf-8")
 
     monkeypatch.setattr(providers, "fetch_macro_finnhub", lambda *a, **k: None)

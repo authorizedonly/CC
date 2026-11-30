@@ -314,7 +314,7 @@ def test_show_prints_every_message_with_its_size(capsys, week):
     import run_calendar
 
     cfg = Config.load()
-    assets = run_calendar.build_assets_for_week(cfg, week)
+    assets = run_calendar.build_assets_for_week(cfg, week, offline=True)
     outputs = run_calendar.write_outputs(cfg, week, assets, dry_run=True)
     run_calendar.print_discord_payload(outputs, cfg)
 
@@ -338,7 +338,7 @@ def test_make_previews_writes_the_index_and_the_images(tmp_path, week):
     result = subprocess.run(
         # --week takes a date inside the week, not the week's label.
         [sys.executable, str(root / "tools" / "make_previews.py"),
-         "--week", week.monday.isoformat()],
+         "--week", week.monday.isoformat(), "--offline"],
         cwd=root, capture_output=True, text=True, timeout=180)
     assert result.returncode == 0, result.stderr
     preview = root / "outputs" / "preview"
