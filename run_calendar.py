@@ -146,6 +146,10 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
 
     availability = assets.get("availability", {"macro": True, "unlocks": True})
     complete = all(availability.get(k, False) for k in ("macro", "unlocks"))
+    partial_unlocks = assets.get("alphagrowth", UnlockFeed())
+    partial_image = (availability.get("macro", False) and not availability.get("unlocks", False)
+                     and partial_unlocks.attempted and partial_unlocks.ok)
+    image_available = complete or partial_image
     schedule_md = build_schedule_markdown(week, assets["macro_events"], assets["unlock_events"],
                                           availability=availability)
     # Coloured variant for Discord only; the .md file stays escape-free.
@@ -161,7 +165,10 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     if assets.get("macro_unplaced_count"):
         digest[0] += (f"\n{assets['macro_unplaced_count']} relevant macro event(s) omitted: "
                       "source timing is not precise enough to confirm a WIB date.")
-    partial_unlocks = assets.get("alphagrowth", UnlockFeed())
+    if partial_image:
+        digest[0] = digest[0].replace(
+            "Calendar image withheld until both sources are available.",
+            "Calendar image: tracked projects only; unlock coverage is partial.")
     partial_text = format_unlock_feed(partial_unlocks)
     if partial_text:
         digest.append(partial_text)
@@ -226,14 +233,15 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
 
     if dry_run:
         _log("dry-run: skipping file writes (rendering kept in memory is not supported by Pillow save)")
-        return {"png": None, "image_available": complete, "schedule": schedule_md, "schedule_ansi": schedule_ansi,
+        return {"png": None, "image_available": image_available, "schedule": schedule_md, "schedule_ansi": schedule_ansi,
                 "digest": digest,
                 "analysis": analysis_md, "outlook": outlook_md, "manifest": manifest,
                 "paths": {}}
 
-    if complete:
+    if image_available:
         render_week(week, assets["macro_events"], assets["unlock_events"], png_path,
-                    cfg=cfg, generated_note=generated_note, outlook=assets["outlook"])
+                    cfg=cfg, generated_note=generated_note, outlook=assets["outlook"],
+                    partial_events=partial_unlocks.events if partial_image else None)
 
     schedule_path.write_text(schedule_md, encoding="utf-8")
     analysis_path.write_text(analysis_md, encoding="utf-8")
@@ -242,12 +250,12 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     write_json(normalized_path, normalized)
 
     return {
-        "png": png_path if complete else None, "image_available": complete, "schedule": schedule_md, "schedule_ansi": schedule_ansi,
+        "png": png_path if image_available else None, "image_available": image_available, "schedule": schedule_md, "schedule_ansi": schedule_ansi,
         "digest": digest,
         "analysis": analysis_md,
         "outlook": outlook_md, "manifest": manifest,
         "paths": {
-            "png": png_path if complete else None, "schedule": schedule_path, "analysis": analysis_path,
+            "png": png_path if image_available else None, "schedule": schedule_path, "analysis": analysis_path,
             "outlook": outlook_path, "manifest": manifest_path, "normalized": normalized_path,
         },
     }
@@ -296,12 +304,12 @@ def completion_report(cfg: Config, week, assets: dict, outputs: dict,
         f"channel_id={discord_status['channel_id_configured']}, "
         f"webhook={discord_status['webhook_configured']})",
     ]
+    if publish_result.get("detail"):
+        lines.append(f"                      {publish_result['detail']}")
     feed = assets.get("alphagrowth", UnlockFeed())
     if feed.attempted:
         lines.append(f"AlphaGrowth partial : {len(feed.events)} tracked event(s)" if feed.ok
                      else f"AlphaGrowth partial : unavailable | {feed.note}")
-    if publish_result.get("detail"):
-        lines.append(f"                      {publish_result['detail']}")
 
     findings = assets["findings"]
     lines.append("")
@@ -456,7 +464,7 @@ def main(argv: list[str] | None = None) -> int:
                                 enabled=enabled,
                                 schedule_ansi=outputs.get("schedule_ansi"),
                                 digest=outputs.get("digest"),
-                                include_image=not unavailable)
+                                include_image=outputs["image_available"])
         if not enabled:
             publish_result = {"status": "skipped",
                               "detail": "discord.auto_post is false in config/config.json"}

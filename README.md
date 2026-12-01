@@ -175,9 +175,9 @@ Check CoinMarketCal's current usage terms for your intended Discord use.
 
 When either source is missing, invalid or unavailable, Discord gets an explicit
 **data incomplete** message and any available events, not a fabricated zero.
-The PNG and local outlook are withheld in this case. The run exits nonzero so
-GitHub Actions alerts operators; check the action log for macro-provider errors
-and supply an exact-week verified unlock snapshot. `--show` and
+The local outlook is withheld in this case. A labelled partial image is allowed
+only when macro and AlphaGrowth both succeed; otherwise the image is withheld
+and the run exits nonzero. Check the action log for source errors. `--show` and
 `--dry-run` are offline previews, so they cannot verify live provider access.
 A zero is shown only for an available dataset that returned no matching events.
 This is a fail-safe, not a guarantee that third-party calendars are complete.
@@ -333,7 +333,8 @@ Coverage highlights — these are the failure modes that actually bite:
 
 * **Live data is not guaranteed.** Finnhub requires an entitled key, while the
   unlock adapter is not yet implemented for DefiLlama's Pro API. Missing data is
-  reported and the outlook and image withheld rather than filled with guesses.
+  reported; the outlook is withheld and the image is limited to available, clearly
+  labelled tracked events rather than filled with guesses.
 * **Consensus coverage is thin.** Where providers publish no consensus, the
   calendar says so instead of guessing — which means several cards read
   `Est N/A`.
@@ -384,6 +385,11 @@ are not shown as zero. Impact tiers use the provider's circulating-supply share;
 without that share, impact is not computable. Times are source-reported WIB, not
 independently verified. Incomplete, stale, or inconsistent API pages fail closed.
 
-This feed does not change complete-data availability: the image and full outlook
-remain withheld when complete unlock data is missing. An Actions manual run can
-set `publish` to false to test live data without posting to Discord.
+This feed does not change complete-data availability. When macro data and this
+feed succeed, a labelled partial PNG is sent last; its cards use project names,
+show cliff events and linear rate changes separately, and mark overflow. It is
+not a complete market calendar. The full outlook remains withheld. If either
+source fails, the image is withheld. Even when a partial image is sent, the job
+exits nonzero because complete unlock data remains unavailable; the manifest
+records the same incomplete status.
+An Actions manual run can set `publish` to false to test without posting.

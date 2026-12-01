@@ -30,7 +30,7 @@ from PIL import Image, ImageDraw
 from .event_normalizer import MacroEvent, UnlockEvent
 from .market_holidays import MarketHoliday, collect_us_holidays
 from .fonts import draw_text, font, measure, primary_is_bundled
-from .timezone_handler import Week
+from .timezone_handler import Week, to_wib
 
 # ---------------------------------------------------------------------------
 # Palette — contrast ratios noted against bg (17,19,21) / card (29,32,36)
@@ -168,6 +168,30 @@ def unlock_to_card(un: UnlockEvent) -> Card:
     )
 
 
+def partial_unlock_to_card(event: dict) -> Card:
+    """Represent only the provider's reported fields, without inventing a ticker."""
+    time = to_wib(event["unlock_at"]).strftime("%H:%M")
+    title = " ".join(event["token"].split())
+    if event["kind"] == "linear":
+        rate = event["weekly_rate_change"]
+        rate_text = f"{rate:+,.6g}" if 0 < abs(rate) < 0.01 else f"{rate:+,.2f}"
+        values = f"Linear {rate_text} tokens/wk"
+        detail = "linear rate change"
+    else:
+        value = event["value_usd"]
+        pct = event["pct_circulating"]
+        if value is None:
+            values = "Cliff · USD unavailable"
+        elif 0 < value < 0.01:
+            values = "Cliff <$0.01"
+        else:
+            values = f"Cliff ${value:,.2f}"
+        detail = f"{pct:.2f}% of circ." if pct is not None else "float % unavailable"
+    return Card(kind="unlock", micro="Tracked", micro_short="Tracked", time=time,
+                title=title, values=values, detail=detail,
+                importance="MEDIUM", category="UNLOCK")
+
+
 class CalendarRenderer:
     #: One event is one row. ROW_H is the comfortable height; MIN_CARD_H is the
     #: floor below which the row stops being readable and the layout must instead
@@ -246,7 +270,7 @@ class CalendarRenderer:
         return text[:lo].rstrip() + ell, size
 
     # -- header -----------------------------------------------------------
-    def _header(self, draw, week: Week, note: str) -> int:
+    def _header(self, draw, week: Week, note: str, partial: bool = False) -> int:
         m = self.margin
         self._txt(draw, (m, m), "MAINFRAME", 30, "semibold", COL_TEXT)
         draw.rectangle([m, m + 44, m + 150, m + 47], fill=COL_EMERALD)
@@ -276,7 +300,12 @@ class CalendarRenderer:
             self._txt(draw, (x + 16, ly + 8), label, 22, "medium", txt_c)
             x += tw + 32 + 14
 
-        self._txt(draw, (self.w - m, ly + 8), note, 21, "regular", COL_TEXT_DIM, "ra")
+        if partial:
+            self._txt(draw, (self.w - m, ly + 8),
+                      "PARTIAL · tracked projects only · Data: AlphaGrowth (alphagrowth.io)",
+                      22, "semibold", COL_TEXT, "ra")
+        else:
+            self._txt(draw, (self.w - m, ly + 8), note, 21, "regular", COL_TEXT_DIM, "ra")
         return rule_y + 74
 
     # -- rows ---------------------------------------------------------------
@@ -415,14 +444,16 @@ class CalendarRenderer:
                out_path: Path,
                generated_note: str = "",
                holidays: Sequence[MarketHoliday] | None = None,
-               summary_tiles: Sequence[tuple[str, str, str]] = ()) -> Path:
+               summary_tiles: Sequence[tuple[str, str, str]] = (),
+               partial_events: Sequence[dict] | None = None) -> Path:
         """Four columns on row one; three days plus a summary panel on row two."""
         img = Image.new("RGB", (self.w, self.h), COL_BG)
         draw = ImageDraw.Draw(img)
         holidays = holidays or []
         m = self.margin
 
-        top = self._header(draw, week, generated_note)
+        partial = partial_events is not None
+        top = self._header(draw, week, generated_note, partial)
 
         by_day_macro: dict[str, list[MacroEvent]] = {}
         for ev in macro_events:
@@ -430,6 +461,10 @@ class CalendarRenderer:
         by_day_unlock: dict[str, list[UnlockEvent]] = {}
         for un in unlock_events:
             by_day_unlock.setdefault(un.unlock_date_wib, []).append(un)
+
+        by_day_partial: dict[str, list[dict]] = {}
+        for event in partial_events or []:
+            by_day_partial.setdefault(to_wib(event["unlock_at"]).date().isoformat(), []).append(event)
 
         footer_y = self.h - m - 10
         grid_bottom = footer_y - 44
@@ -488,12 +523,18 @@ class CalendarRenderer:
                 for un in sorted(by_day_unlock.get(iso, []),
                                  key=lambda u: u.unlock_timestamp_utc or "99"):
                     cards.append(unlock_to_card(un))
+                for event in sorted(by_day_partial.get(iso, []), key=lambda e: e["unlock_at"]):
+                    cards.append(partial_unlock_to_card(event))
                 for ev in sorted(by_day_macro.get(iso, []), key=lambda e: e.sort_key):
                     cards.append(macro_to_card(ev))
 
                 if not cards:
                     if not is_holiday:
-                        self._empty_card(draw, x0 + 14, x1 - 14, y, 52)
+                        if partial:
+                            self._txt(draw, (x0 + 20, y + 10), "No tracked events returned",
+                                      20, "regular", COL_TEXT_DIM)
+                        else:
+                            self._empty_card(draw, x0 + 14, x1 - 14, y, 52)
                     continue
 
                 # Group in reading order. The groups are the structure: a day is
@@ -509,8 +550,39 @@ class CalendarRenderer:
                 self._txt(draw, (x1 - 20, row_top + 6), cnt, 19, "regular",
                           COL_TEXT_FAINT, "ra")
 
-                row_limit = row_top + row_h - 30
+                row_limit = row_top + row_h - (55 if partial else 30)
                 avail = row_limit - y
+                if partial:
+                    # Reserve a readable header and one row for each group that fits,
+                    # then share remaining rows across groups rather than letting a
+                    # long unlock list crowd out every macro category.
+                    row_step, group_step = 46, 32
+                    visible_groups = groups[:max(0, avail // (row_step + group_step))]
+                    counts = [1] * len(visible_groups)
+                    remaining = max(0, (avail - len(visible_groups) * (row_step + group_step)) // row_step)
+                    while remaining:
+                        advanced = False
+                        for i, (_, members) in enumerate(visible_groups):
+                            if counts[i] < len(members) and remaining:
+                                counts[i] += 1
+                                remaining -= 1
+                                advanced = True
+                        if not advanced:
+                            break
+                    cursor = y
+                    shown = 0
+                    for (cat, members), count in zip(visible_groups, counts):
+                        cursor = self._group_header(draw, x0 + 18, x1 - 18, cursor, cat)
+                        for card in members[:count]:
+                            self._row(draw, x0 + 14, x1 - 14, cursor, card, row_step - 4)
+                            shown += 1
+                            cursor += row_step
+                        cursor += 2
+                    if shown < len(cards):
+                        self._txt(draw, (x0 + 20, row_top + row_h - 30),
+                                  f"+{len(cards) - shown} more · see Discord text", 18, "medium", COL_TEXT_MUTED)
+                    continue
+
                 # Costs of the layout: one header per group, one row per event.
                 header_h, gap = 26, 6
                 need = sum(header_h + gap for _ in groups)
@@ -585,16 +657,24 @@ def build_summary_tiles(macro_events, unlock_events, outlook) -> list[tuple[str,
 
 
 def render_week(week: Week, macro_events, unlock_events, out_path: Path,
-                cfg=None, generated_note: str = "", outlook=None) -> Path:
+                cfg=None, generated_note: str = "", outlook=None,
+                partial_events: Sequence[dict] | None = None) -> Path:
     width = int(cfg.get("render.width", 2800)) if cfg else 2800
     height = int(cfg.get("render.height", 2100)) if cfg else 2100
     max_cards = int(cfg.get("render.max_cards_per_day", 8)) if cfg else 8
     renderer = CalendarRenderer(width=width, height=height, max_cards_per_day=max_cards)
-    tiles = build_summary_tiles(macro_events, unlock_events, outlook)
+    if partial_events is not None:
+        cliffs = sum(e["kind"] == "cliff" for e in partial_events)
+        tiles = [("Macro releases", f"{len(macro_events)} events", "See Discord text"),
+                 ("Tracked unlocks", f"{cliffs} cliff events", "Partial coverage only"),
+                 ("Linear vesting", f"{len(partial_events) - cliffs} rate changes", "Not cliff unlocks"),
+                 ("Full details", "See Discord text", "Values may be unavailable")]
+    else:
+        tiles = build_summary_tiles(macro_events, unlock_events, outlook)
     note = generated_note
     if not primary_is_bundled():
         note = (note + " · fallback font").strip(" ·")
     return renderer.render(week, macro_events, unlock_events, out_path,
                            generated_note=note,
                            holidays=collect_us_holidays(week)[0],
-                           summary_tiles=tiles)
+                           summary_tiles=tiles, partial_events=partial_events)
