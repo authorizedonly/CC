@@ -82,7 +82,7 @@ def test_future_only_and_no_results(monkeypatch):
     assert not result.ok and 'full requested week' in result.note
 
 
-def test_partial_results_keep_image_withheld(tmp_path, monkeypatch):
+def test_partial_results_make_labelled_image(tmp_path, monkeypatch):
     import run_calendar
     from src.providers import FetchResult
     from src.timezone_handler import resolve_week
@@ -95,7 +95,9 @@ def test_partial_results_keep_image_withheld(tmp_path, monkeypatch):
     week = resolve_week('2026-12-08')
     assets = run_calendar.build_assets_for_week(cfg, week)
     out = run_calendar.write_outputs(cfg, week, assets, dry_run=True)
-    assert not assets['availability']['unlocks'] and not out['image_available']
+    assert not assets['availability']['unlocks'] and out['image_available']
+    assert 'Calendar image: tracked projects only' in out['digest'][0]
+    assert 'Outlook withheld' in out['outlook']
     assert any('Delysium' in x and 'Partial coverage' in x for x in out['digest'])
 
 
@@ -118,3 +120,128 @@ def test_partial_feed_publishes_in_chunks_with_no_image(tmp_path, monkeypatch):
     assert all(discord_payload_size(chunk) <= 1900 for chunk in sent)
     assert all(f'Project {i}' in '\n'.join(sent) for i in range(30))
     assert 'Data: AlphaGrowth' in '\n'.join(sent)
+
+
+def test_partial_png_is_labelled_and_displays_real_cards(tmp_path, monkeypatch):
+    import run_calendar
+    from src.calendar_renderer import CalendarRenderer
+    from src.providers import FetchResult
+    from src.timezone_handler import resolve_week
+    cfg = Config({'paths': {'data': str(tmp_path / 'data'), 'outputs': str(tmp_path / 'out')},
+                  'providers': {'alphagrowth_partial': True}})
+    monkeypatch.setattr(run_calendar, 'resolve_dataset', lambda c, k, *a, **kw:
+                        FetchResult({'events': []}, 'test') if k == 'macro' else FetchResult({'unlocks': []}, 'unavailable', available=False))
+    linear = item(token='Solana', tokens=None, pct_of_circulating=None, value_usd=None,
+                  weekly_rate_change=-4300, allocations=[{'recipient': 'Staking', 'unlock_type': 'linear_rate_change'}])
+    feed = fetch(monkeypatch, page([item(), linear]))
+    monkeypatch.setattr(run_calendar, 'fetch_unlock_feed', lambda *a: feed)
+    texts, cards = [], []
+    text, row = CalendarRenderer._txt, CalendarRenderer._row
+    def capture_text(self, draw, xy, value, *args, **kwargs):
+        texts.append(value)
+        return text(self, draw, xy, value, *args, **kwargs)
+    def capture_card(self, draw, x0, x1, y, card, *args, **kwargs):
+        cards.append(card)
+        return row(self, draw, x0, x1, y, card, *args, **kwargs)
+    monkeypatch.setattr(CalendarRenderer, '_txt', capture_text)
+    monkeypatch.setattr(CalendarRenderer, '_row', capture_card)
+    week = resolve_week('2026-12-08')
+    assets = run_calendar.build_assets_for_week(cfg, week)
+    out = run_calendar.write_outputs(cfg, week, assets)
+    assert out['png'].exists() and out['image_available']
+    assert any('PARTIAL' in t and 'AlphaGrowth' in t for t in texts)
+    assert any(c.title == 'Delysium' and c.values == 'Cliff $74,656.00' for c in cards)
+    assert any(c.title == 'Solana' and 'rate change' in c.detail and c.values == 'Linear -4,300.00 tokens/wk' for c in cards)
+    assert not out['manifest']['dataset_availability']['unlocks']
+    assert 'Outlook withheld' in out['outlook']
+
+
+def test_macro_or_partial_source_failure_blocks_image(tmp_path, monkeypatch):
+    import run_calendar
+    from src.providers import FetchResult
+    from src.timezone_handler import resolve_week
+    cfg = Config({'paths': {'data': str(tmp_path / 'data'), 'outputs': str(tmp_path / 'out')},
+                  'providers': {'alphagrowth_partial': True}})
+    partial = fetch(monkeypatch, page([item()]))
+    monkeypatch.setattr(run_calendar, 'fetch_unlock_feed', lambda *a: partial)
+    def unavailable(c, kind, *a, **kw):
+        return FetchResult({'events' if kind == 'macro' else 'unlocks': []}, 'unavailable', available=False)
+    monkeypatch.setattr(run_calendar, 'resolve_dataset', unavailable)
+    week = resolve_week('2026-12-08')
+    assets = run_calendar.build_assets_for_week(cfg, week)
+    assert not run_calendar.write_outputs(cfg, week, assets, dry_run=True)['image_available']
+    partial.ok = False
+    monkeypatch.setattr(run_calendar, 'resolve_dataset', lambda c, k, *a, **kw:
+                        FetchResult({'events': []}, 'test') if k == 'macro' else FetchResult({'unlocks': []}, 'unavailable', available=False))
+    assets = run_calendar.build_assets_for_week(cfg, week)
+    assert not run_calendar.write_outputs(cfg, week, assets, dry_run=True)['image_available']
+
+
+def test_partial_publish_sends_uncaptioned_png_last_and_keeps_incomplete_exit(tmp_path, monkeypatch):
+    import run_calendar
+    import src.discord_publisher as dp
+    from src.providers import FetchResult
+    from src.coinmarketcal import EventSearch
+    cfg = Config({'paths': {'data': str(tmp_path / 'data'), 'outputs': str(tmp_path / 'out')},
+                  'providers': {'alphagrowth_partial': True},
+                  'discord': {'webhook_url_env': 'TEST_ALPHA_WEBHOOK', 'auto_post': True,
+                              'post_digest': True, 'post_image': True,
+                              'inter_message_delay_seconds': 0, 'max_message_chars': 1900}})
+    monkeypatch.setattr(run_calendar.Config, 'load', lambda *a: cfg)
+    monkeypatch.setenv('TEST_ALPHA_WEBHOOK', 'https://discord.com/api/webhooks/1/test')
+    monkeypatch.setattr(run_calendar, 'resolve_dataset', lambda c, k, *a, **kw:
+                        FetchResult({'events': []}, 'test') if k == 'macro' else FetchResult({'unlocks': []}, 'unavailable', available=False))
+    feed = fetch(monkeypatch, page([item(token=f'Project {i}') for i in range(30)]))
+    monkeypatch.setattr(run_calendar, 'fetch_unlock_feed', lambda *a: feed)
+    monkeypatch.setattr(run_calendar, 'fetch_unlock_mentions', lambda *a: EventSearch())
+    sent = []
+    monkeypatch.setattr(dp, '_post', lambda url, payload, headers: (sent.append(('text', payload['content'])), (200, {}))[1])
+    monkeypatch.setattr(dp, '_post_multipart', lambda url, fields, path, headers:
+                        (sent.append(('image', fields, path.read_bytes())), (200, {}))[1])
+    code = run_calendar.main(['--week', '2026-12-08', '--publish', '--quiet'])
+    assert code == 1  # complete unlock coverage is still unavailable
+    assert sent[-1][0] == 'image' and sent[-1][1]['content'] == ''
+    assert sent[-1][2].startswith(b'\x89PNG')
+    assert all(message[0] == 'text' for message in sent[:-1])
+    all_text = '\n'.join(message[1] for message in sent[:-1])
+    assert 'Calendar image: tracked projects only' in all_text
+    assert 'image withheld' not in all_text
+    assert all(f'Project {i}' in all_text for i in range(30))
+
+
+def test_partial_card_keeps_tiny_values_distinct_from_zero():
+    from src.calendar_renderer import partial_unlock_to_card
+    event = {'unlock_at': '2026-12-10T05:18:12Z', 'token': 'Example',
+             'kind': 'linear', 'weekly_rate_change': 0.00001}
+    assert '0.00 tokens' not in partial_unlock_to_card(event).values
+    event.update(kind='cliff', value_usd=0.001, pct_circulating=None)
+    assert '<$0.01' in partial_unlock_to_card(event).values
+
+
+def test_partial_overflow_is_labelled_and_macro_categories_remain_visible(tmp_path, monkeypatch):
+    from pathlib import Path
+    from src.calendar_renderer import CalendarRenderer, render_week
+    from src.config import Config
+    from src.economic_calendar import collect_macro_events
+    from src.providers import resolve_dataset
+    from src.timezone_handler import resolve_week
+    cfg = Config.load()
+    week = resolve_week('2026-11-23')
+    macro = collect_macro_events(resolve_dataset(cfg, 'macro', week.label, allow_live=False), week)
+    events = [{'token': f'Project {i}', 'unlock_at': '2026-11-25T05:18:12Z', 'kind': 'cliff',
+               'value_usd': 100, 'pct_circulating': 1} for i in range(40)]
+    texts, cards = [], []
+    orig_text, orig_row = CalendarRenderer._txt, CalendarRenderer._row
+    def text(self, draw, xy, value, *args, **kwargs):
+        texts.append(value)
+        return orig_text(self, draw, xy, value, *args, **kwargs)
+    def row(self, draw, x0, x1, y, card, height):
+        cards.append((y, height, card))
+        return orig_row(self, draw, x0, x1, y, card, height)
+    monkeypatch.setattr(CalendarRenderer, '_txt', text)
+    monkeypatch.setattr(CalendarRenderer, '_row', row)
+    render_week(week, macro, [], Path(tmp_path / 'out.png'), cfg=cfg, partial_events=events)
+    assert any('more · see Discord text' in t for t in texts)
+    assert any(card.kind == 'macro' for _, _, card in cards)
+    wed_rows = [(y, h) for y, h, c in cards if c.kind == 'unlock']
+    assert all(y + h <= next_y for (y, h), (next_y, _) in zip(wed_rows, wed_rows[1:]))
