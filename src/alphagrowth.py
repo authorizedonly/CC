@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import math
 import re
+from html import unescape
+from itertools import groupby
 from urllib.parse import urlencode
 
 from .config import Config
@@ -122,37 +124,79 @@ def fetch_unlock_feed(cfg: Config, week_label: str, now: datetime | None = None)
 
 
 def _plain(value: str) -> str:
-    value = ' '.join(value.split())[:120].replace('@', '@\u200b')
+    value = ' '.join(unescape(value).split())[:120].replace('@', '@\u200b')
     return re.sub(r'([\\`*_{}\[\]()<>|~])', r'\\\1', value)
+
+
+def _display_number(value: float, *, signed: bool = False) -> str:
+    """Readable precision without turning a small nonzero value into zero."""
+    sign = "+" if signed else ""
+    if 0 < abs(value) < 0.01:
+        return format(value, sign + ",.6g")
+    text = format(value, sign + ",.2f")
+    return text.rstrip("0").rstrip(".")
+
+
+def _feed_parts(feed: UnlockFeed) -> tuple[str, list[tuple[str, list[str]]]]:
+    header = ["**TOKEN UNLOCKS · TRACKED SCHEDULES**",
+              "Partial coverage · source-reported WIB times · project names, not tickers.",
+              "Data: AlphaGrowth (alphagrowth.io) · schedules may change."]
+    if not feed.ok:
+        header.append(f"• {feed.note}")
+        return "\n".join(header), []
+    if not feed.events:
+        header.append("• No tracked events returned; this does not establish that there are no unlocks.")
+        return "\n".join(header), []
+    header.append(f"Schedules updated {to_utc(feed.as_of):%d %b %Y %H:%M} UTC · USD marks may be up to 2 days old.")
+    days = []
+    events = sorted(feed.events, key=lambda e: to_utc(e["unlock_at"]))
+    for day, entries in groupby(events, key=lambda e: to_wib(e["unlock_at"]).date()):
+        rows = []
+        for event in entries:
+            dt = to_wib(event["unlock_at"])
+            name = _plain(event["token"])
+            recipients = ", ".join(_plain(r) for r in event["recipients"])
+            if event["kind"] == "linear":
+                rate = _display_number(event["weekly_rate_change"], signed=True)
+                rows.append(f"• **{dt:%H:%M} · {name}** · Linear rate change\n"
+                            f"  {rate} tokens/week · {recipients}")
+            else:
+                pct, value = event["pct_circulating"], event["value_usd"]
+                tier, _ = unlock_impact(pct, value, None, None)
+                usd = f"${_display_number(value)}" if value is not None else "value unavailable"
+                pct_text = f"{_display_number(pct)}% of circulating" if pct is not None else "float % unavailable"
+                amount = _display_number(event["amount"])
+                rows.append(f"• **{dt:%H:%M} · {name}** · Impact: {tier}\n"
+                            f"  {amount} tokens · {usd} · {pct_text} · {recipients}")
+        days.append((f"**{day:%a %d %b}**", rows))
+    return "\n".join(header), days
 
 
 def format_unlock_feed(feed: UnlockFeed) -> str:
     if not feed.attempted:
-        return ''
-    lines = ['**TOKEN UNLOCKS · TRACKED SCHEDULES**',
-             'Partial coverage · times in WIB as reported by source · project names shown instead of unverified tickers.',
-             'Data: AlphaGrowth (alphagrowth.io) · schedules may change.']
-    if not feed.ok:
-        lines.append(f'• {feed.note}')
-    elif not feed.events:
-        lines.append('• No tracked events returned; this does not establish that there are no unlocks.')
-    else:
-        lines.append(f"Schedules updated {to_utc(feed.as_of):%d %b %Y %H:%M} UTC; USD marks may be up to 2 days old.")
-        day = None
-        for event in sorted(feed.events, key=lambda e: to_utc(e['unlock_at'])):
-            dt = to_wib(event['unlock_at'])
-            if dt.date() != day:
-                day = dt.date()
-                lines.extend(['', f'**{dt:%a %d %b}**'])
-            name = _plain(event['token'])
-            recipients = ', '.join(_plain(r) for r in event['recipients'])
-            if event['kind'] == 'linear':
-                rate = event['weekly_rate_change']
-                lines.append(f'• {name} {dt:%H:%M} · linear rate change {rate:+,.2f} tokens/week · {recipients}')
+        return ""
+    header, days = _feed_parts(feed)
+    return "\n\n".join([header, *("\n".join([day, *rows]) for day, rows in days)])
+
+
+def format_unlock_feed_messages(feed: UnlockFeed, limit: int = 1900) -> list[str]:
+    """Pack complete event rows and repeat the date when a day spans messages."""
+    if not feed.attempted:
+        return []
+    from .text_report import discord_payload_size
+
+    header, days = _feed_parts(feed)
+    messages, current = [], header
+    budget = limit - 128
+    for day, rows in days:
+        for index, row in enumerate(rows):
+            prefix = "\n\n" + day + "\n" if index == 0 else "\n"
+            trial = current + prefix + row
+            if discord_payload_size(trial) > budget and current:
+                messages.append(current)
+                current = day + "\n" + row
             else:
-                pct, value = event['pct_circulating'], event['value_usd']
-                tier, _ = unlock_impact(pct, value, None, None)
-                usd = f'${value:,.2f}' if value is not None else 'value unavailable'
-                pct_text = f'{pct:.2f}% of circulating' if pct is not None else 'float % unavailable'
-                lines.append(f'• {name} {dt:%H:%M} · {event["amount"]:,.2f} tokens · {usd} · {pct_text} · Impact: {tier} · {recipients}')
-    return '\n'.join(lines)
+                current = trial
+    if current:
+        messages.append(current)
+    return messages

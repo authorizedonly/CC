@@ -42,8 +42,8 @@ def test_pagination_wib_and_no_unverified_symbol(monkeypatch):
     result = ag.fetch_unlock_feed(Config({}), WEEK, NOW)
     assert result.ok and calls == [1, 2] and len(result.events) == 1
     text = ag.format_unlock_feed(result)
-    assert 'Delysium 12:18' in text and 'DES' not in text
-    assert 'Impact: Low' in text and '25,000,000.00 tokens' in text
+    assert '**12:18 · Delysium**' in text and 'DES' not in text
+    assert 'Impact: Low' in text and '25,000,000 tokens' in text
     assert 'Data: AlphaGrowth (alphagrowth.io)' in text and 'Partial coverage' in text
 
 
@@ -53,7 +53,7 @@ def test_linear_changes_not_cliff_and_missing_never_zero(monkeypatch):
     cliff = item(value_usd=None, pct_of_circulating=None)
     result = fetch(monkeypatch, page([linear, cliff]))
     text = ag.format_unlock_feed(result)
-    assert result.ok and 'linear rate change -4,300.00 tokens/week' in text
+    assert result.ok and 'Linear rate change\n  -4,300 tokens/week' in text
     assert 'value unavailable' in text and 'Impact: Not computable' in text
 
 
@@ -245,3 +245,38 @@ def test_partial_overflow_is_labelled_and_macro_categories_remain_visible(tmp_pa
     assert any(card.kind == 'macro' for _, _, card in cards)
     wed_rows = [(y, h) for y, h, c in cards if c.kind == 'unlock']
     assert all(y + h <= next_y for (y, h), (next_y, _) in zip(wed_rows, wed_rows[1:]))
+
+
+def test_day_headers_and_complete_rows_survive_discord_chunking(monkeypatch):
+    from src.text_report import chunk_analysis_for_discord, discord_payload_size
+    events = [item(token=f'Project {i}', allocations=[{'recipient': 'R&amp;D &amp; Ecosystem', 'unlock_type': 'cliff'}])
+              for i in range(35)]
+    feed = fetch(monkeypatch, page(events))
+    messages = ag.format_unlock_feed_messages(feed, 1900)
+    chunks = [chunk for message in messages for chunk in chunk_analysis_for_discord(message, 1900)]
+    assert len(chunks) > 1
+    assert all(discord_payload_size(chunk) <= 1900 for chunk in chunks)
+    assert all('**Thu 10 Dec**' in chunk for chunk in chunks)
+    text = '\n'.join(chunks)
+    for i in range(35):
+        assert text.count(f'· Project {i}**') == 1
+    assert text.count('R&D & Ecosystem') == 35
+    assert 'R&amp;' not in text
+    assert all('Partial coverage' in chunk for chunk in chunks[:1])
+
+
+def test_small_nonzero_values_never_render_as_zero(monkeypatch):
+    linear = item(token='Linear', tokens=None, pct_of_circulating=None, value_usd=None,
+                  weekly_rate_change=-0.0001,
+                  allocations=[{'recipient': 'Staking', 'unlock_type': 'linear_rate_change'}])
+    cliff = item(token='Cliff', tokens=0.00001, value_usd=0.001, pct_of_circulating=0.0002)
+    text = ag.format_unlock_feed(fetch(monkeypatch, page([linear, cliff])))
+    assert '-0.0001 tokens/week' in text
+    assert '1e-05 tokens' in text and '$0.001' in text and '0.0002% of circulating' in text
+
+
+def test_formatted_feed_escapes_untrusted_project_names(monkeypatch):
+    event = item(token='@everyone **Name**')
+    text = ag.format_unlock_feed(fetch(monkeypatch, page([event])))
+    assert '@everyone' not in text
+    assert r'\*\*Name\*\*' in text

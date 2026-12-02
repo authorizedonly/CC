@@ -93,13 +93,14 @@ def _plain(value: str) -> str:
 def format_mentions(result: EventSearch) -> str:
     if not result.attempted:
         return ""
+    if result.ok and not result.events:
+        return ("**COINMARKETCAL · POSSIBLE UNLOCK EVENTS**\n"
+                "No matching titles in this partial search; this does not mean there are no unlocks.")
     lines = ["**COINMARKETCAL · POSSIBLE UNLOCK EVENTS**",
              "Partial title search for the requested week · top 100 coins · up to 7 days · 24h delay. "
              "Dates are as displayed by the source, not confirmed WIB dates."]
     if not result.ok:
         lines.append(f"• Search unavailable: {result.note}")
-    elif not result.events:
-        lines.append("• No matching titles returned; this does not mean there are no unlocks.")
     else:
         last = None
         for event in result.events:
