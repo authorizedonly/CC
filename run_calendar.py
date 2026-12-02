@@ -23,7 +23,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from src.alphagrowth import UnlockFeed, fetch_unlock_feed, format_unlock_feed
+from src.alphagrowth import (UnlockFeed, fetch_unlock_feed, format_unlock_feed,
+                             format_unlock_feed_messages)
 from src.calendar_renderer import render_week
 from src.config import Config
 from src.coinmarketcal import EventSearch, fetch_unlock_mentions, format_mentions
@@ -171,7 +172,8 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
             "Calendar image: tracked projects only; unlock coverage is partial.")
     partial_text = format_unlock_feed(partial_unlocks)
     if partial_text:
-        digest.append(partial_text)
+        digest.extend(format_unlock_feed_messages(
+            partial_unlocks, int(cfg.get("discord.max_message_chars", 1900))))
         schedule_md += "\n\n" + partial_text + "\n"
     mentions = assets.get("coinmarketcal", EventSearch())
     mentions_text = format_mentions(mentions)
