@@ -445,7 +445,8 @@ class CalendarRenderer:
                generated_note: str = "",
                holidays: Sequence[MarketHoliday] | None = None,
                summary_tiles: Sequence[tuple[str, str, str]] = (),
-               partial_events: Sequence[dict] | None = None) -> Path:
+               partial_events: Sequence[dict] | None = None,
+               remaining_from=None) -> Path:
         """Four columns on row one; three days plus a summary panel on row two."""
         img = Image.new("RGB", (self.w, self.h), COL_BG)
         draw = ImageDraw.Draw(img)
@@ -454,6 +455,11 @@ class CalendarRenderer:
 
         partial = partial_events is not None
         top = self._header(draw, week, generated_note, partial)
+        if remaining_from:
+            self._txt(draw, (m, top), f"Remaining events from {remaining_from:%d %b %Y %H:%M} WIB · earlier events not included",
+                      22, "semibold", COL_TEXT)
+            top += 36
+            holidays = [h for h in holidays if h.date_wib >= remaining_from.date().isoformat()]
 
         by_day_macro: dict[str, list[MacroEvent]] = {}
         for ev in macro_events:
@@ -529,6 +535,10 @@ class CalendarRenderer:
                     cards.append(macro_to_card(ev))
 
                 if not cards:
+                    if remaining_from and day < remaining_from.date():
+                        self._txt(draw, (x0 + 20, y + 10), "Earlier events not included",
+                                  20, "regular", COL_TEXT_DIM)
+                        continue
                     if not is_holiday:
                         if partial:
                             self._txt(draw, (x0 + 20, y + 10), "No tracked events returned",
@@ -658,7 +668,7 @@ def build_summary_tiles(macro_events, unlock_events, outlook) -> list[tuple[str,
 
 def render_week(week: Week, macro_events, unlock_events, out_path: Path,
                 cfg=None, generated_note: str = "", outlook=None,
-                partial_events: Sequence[dict] | None = None) -> Path:
+                partial_events: Sequence[dict] | None = None, remaining_from=None) -> Path:
     width = int(cfg.get("render.width", 2800)) if cfg else 2800
     height = int(cfg.get("render.height", 2100)) if cfg else 2100
     max_cards = int(cfg.get("render.max_cards_per_day", 8)) if cfg else 8
@@ -677,4 +687,4 @@ def render_week(week: Week, macro_events, unlock_events, out_path: Path,
     return renderer.render(week, macro_events, unlock_events, out_path,
                            generated_note=note,
                            holidays=collect_us_holidays(week)[0],
-                           summary_tiles=tiles, partial_events=partial_events)
+                           summary_tiles=tiles, partial_events=partial_events, remaining_from=remaining_from)

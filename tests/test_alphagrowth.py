@@ -280,3 +280,78 @@ def test_formatted_feed_escapes_untrusted_project_names(monkeypatch):
     text = ag.format_unlock_feed(fetch(monkeypatch, page([event])))
     assert '@everyone' not in text
     assert r'\*\*Name\*\*' in text
+
+
+def test_remaining_feed_filters_elapsed_events(monkeypatch):
+    earlier = item(unlock_at='2026-12-09T05:18:12Z')
+    later = item(unlock_at='2026-12-10T05:18:12Z')
+    monkeypatch.setattr(ag, '_http_json', lambda *a, **kw: page([earlier, later]))
+    now = datetime(2026, 12, 9, 12, 0, tzinfo=timezone.utc)
+    # Use timestamps fresh relative to the chosen cutoff.
+    payload = page([earlier, later]); payload['source']['as_of'] = '2026-12-09T11:59:00Z'
+    later['schedule_as_of'] = '2026-12-09T11:59:00Z'
+    later['price_as_of'] = '2026-12-09T11:59:00Z'
+    monkeypatch.setattr(ag, '_http_json', lambda *a, **kw: payload)
+    feed = ag.fetch_unlock_feed(Config({}), WEEK, now, remaining=True)
+    assert feed.ok and len(feed.events) == 1
+    assert feed.events[0]['unlock_at'] == later['unlock_at']
+    assert not ag.fetch_unlock_feed(Config({}), WEEK, now).ok
+    assert not ag.fetch_unlock_feed(Config({}), WEEK, datetime(2026, 12, 20, tzinfo=timezone.utc), remaining=True).ok
+
+
+def test_remaining_run_filters_past_events_and_labels_discord_and_png(tmp_path, monkeypatch):
+    import run_calendar
+    from datetime import timedelta
+    from src.calendar_renderer import CalendarRenderer
+    from src.providers import FetchResult
+    from src.timezone_handler import resolve_week, wib
+    cfg = Config({'paths': {'data': str(tmp_path / 'data'), 'outputs': str(tmp_path / 'out')},
+                  'providers': {'alphagrowth_partial': True}})
+    cutoff = datetime(2026, 12, 9, 19, 0, tzinfo=wib())
+    rows = {'economicCalendar': [
+        {'country': 'US', 'event': 'Earlier CPI', 'time': '2026-12-09T10:00:00Z'},
+        {'country': 'US', 'event': 'Later CPI', 'time': '2026-12-10T10:00:00Z'},
+    ]}
+    monkeypatch.setattr(run_calendar, 'resolve_dataset', lambda c, kind, *a, **kw:
+                        FetchResult(rows, 'http:finnhub') if kind == 'macro'
+                        else FetchResult({'unlocks': []}, 'unavailable', available=False))
+    feed = ag.UnlockFeed(True, True, 'partial', [{
+        'token': 'Project', 'unlock_at': '2026-12-10T05:18:12Z', 'kind': 'cliff',
+        'amount': 100, 'value_usd': 50, 'pct_circulating': 1, 'weekly_rate_change': None,
+        'recipients': ['Team']}], '2026-12-09T11:59:00Z')
+    def fake_feed(cfg, week, now, remaining):
+        assert now == cutoff and remaining
+        return feed
+    monkeypatch.setattr(run_calendar, 'fetch_unlock_feed', fake_feed)
+    labels = []
+    original = CalendarRenderer._txt
+    def capture(self, draw, xy, text, *args, **kwargs):
+        labels.append(text)
+        return original(self, draw, xy, text, *args, **kwargs)
+    monkeypatch.setattr(CalendarRenderer, '_txt', capture)
+    week = resolve_week('2026-12-09')
+    assets = run_calendar.build_assets_for_week(cfg, week, remaining_from=cutoff)
+    out = run_calendar.write_outputs(cfg, week, assets)
+    assert len(assets['macro_events']) == 1 and assets['macro_events'][0].event_name == 'Later CPI'
+    assert out['png'].is_file() and out['image_available']
+    assert 'Remaining events from 09 Dec 2026 19:00 WIB' in out['digest'][0]
+    assert 'earlier events not included' in out['digest'][0]
+    assert any('Remaining events from 09 Dec 2026 19:00 WIB' in label for label in labels)
+    assert any('Earlier events not included' in label for label in labels)
+    assert out['manifest']['remaining_from_wib'].startswith('2026-12-09T19:00')
+
+
+def test_remaining_publish_fails_closed_if_feed_unavailable(tmp_path, monkeypatch):
+    import run_calendar
+    from src.providers import FetchResult
+    from src.timezone_handler import wib
+    cfg = Config({'paths': {'data': str(tmp_path / 'data'), 'outputs': str(tmp_path / 'out')},
+                  'providers': {'alphagrowth_partial': True},
+                  'discord': {'auto_post': True, 'post_digest': True, 'post_image': True}})
+    monkeypatch.setattr(run_calendar.Config, 'load', lambda *a: cfg)
+    monkeypatch.setattr(run_calendar, 'now_wib', lambda: datetime(2026, 12, 9, 19, tzinfo=wib()))
+    monkeypatch.setattr(run_calendar, 'resolve_dataset', lambda c, k, *a, **kw:
+                        FetchResult({'events': []}, 'test') if k == 'macro' else FetchResult({'unlocks': []}, 'unavailable', available=False))
+    monkeypatch.setattr(run_calendar, 'fetch_unlock_feed', lambda *a, **kw: ag.UnlockFeed(True, False, 'Unavailable'))
+    monkeypatch.setattr(run_calendar.DiscordPublisher, 'publish', lambda *a, **kw: (_ for _ in ()).throw(AssertionError('must not publish')))
+    assert run_calendar.main(['--week', 'current', '--remaining', '--publish', '--quiet']) == 1

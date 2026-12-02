@@ -393,4 +393,8 @@ not a complete market calendar. The full outlook remains withheld. If either
 source fails, the image is withheld. Even when a partial image is sent, the job
 exits nonzero because complete unlock data remains unavailable; the manifest
 records the same incomplete status.
-An Actions manual run can set `publish` to false to test without posting.
+An Actions manual run can set `publish` to false to test without posting. Set
+`remaining_current_week` to true for a current-week view of upcoming events only;
+the cutoff is labelled in WIB and elapsed unlocks are not reconstructed. This
+manual mode will not post if the required sources fail. Scheduled runs still use
+the next complete week. For the CLI use `--week current --remaining`.
