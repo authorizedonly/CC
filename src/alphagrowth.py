@@ -42,11 +42,14 @@ def _number(value, *, nonnegative=True):
     return value
 
 
-def fetch_unlock_feed(cfg: Config, week_label: str, now: datetime | None = None) -> UnlockFeed:
+def fetch_unlock_feed(cfg: Config, week_label: str, now: datetime | None = None,
+                      remaining: bool = False) -> UnlockFeed:
     start, end = _week_bounds_from_label(week_label)
     now = to_utc(now or datetime.now(timezone.utc))
-    if end <= now or start < now:
+    if end <= now or (start < now and not remaining):
         return UnlockFeed(True, False, 'AlphaGrowth only provides upcoming events; the full requested week is no longer in the future.')
+    if remaining:
+        start = max(start, now)
     # Include a spare day because the API's days parameter is relative to now.
     days = math.ceil((end - now).total_seconds() / 86400) + 1
     if days > 90:

@@ -51,7 +51,7 @@ from src.text_report import (
     build_schedule_markdown,
     week_display,
 )
-from src.timezone_handler import now_wib, resolve_week, wib_iso
+from src.timezone_handler import now_wib, resolve_week, wib_iso, to_utc
 from src.token_unlocks import collect_unlocks, group_by_day as unlock_by_day
 
 
@@ -65,7 +65,7 @@ def _fail(msg: str, code: int = 1) -> None:
 
 
 def build_assets_for_week(cfg: Config, week, refresh: bool = False,
-                          offline: bool = False) -> dict:
+                          offline: bool = False, remaining_from: datetime | None = None) -> dict:
     """Resolve, normalize, validate and analyse one week.
 
     `refresh` bypasses the local cache but still prefers live data; `offline`
@@ -76,9 +76,16 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
     unlock_res = resolve_dataset(cfg, "unlocks", week.label,
                                  allow_live=not offline, bypass_cache=refresh)
 
-    mentions = fetch_unlock_mentions(cfg, week.label) if not offline else EventSearch()
-    partial_unlocks = (fetch_unlock_feed(cfg, week.label) if not offline and not unlock_res.available
-                       and cfg.get("providers.alphagrowth_partial", False) else UnlockFeed())
+    mentions = fetch_unlock_mentions(cfg, week.label) if not offline and remaining_from is None else EventSearch()
+    if remaining_from is not None:
+        # A remaining-only view cannot be advertised as the complete weekly dataset.
+        unlock_res.available = False
+        unlock_res.note = "Remaining-only view; complete week not represented."
+        partial_unlocks = (fetch_unlock_feed(cfg, week.label, now=remaining_from, remaining=True)
+                           if not offline and cfg.get("providers.alphagrowth_partial", False) else UnlockFeed())
+    else:
+        partial_unlocks = (fetch_unlock_feed(cfg, week.label) if not offline and not unlock_res.available
+                           and cfg.get("providers.alphagrowth_partial", False) else UnlockFeed())
 
     # A malformed source is unavailable, not a verified empty week. Keep the
     # other dataset independently useful and never publish partial rows.
@@ -99,6 +106,10 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
         unlock_events = []
         unlock_res.available = False
         unlock_res.note = "Provider data could not be normalized."
+    if remaining_from is not None:
+        cutoff = to_utc(remaining_from)
+        macro_events = [e for e in macro_events if e.timestamp_utc and to_utc(e.timestamp_utc) >= cutoff]
+        unlock_events = []
     holidays, holiday_coverage = collect_us_holidays(week)
     macro_events = [e for e in macro_events if not is_duplicate_holiday_release(e, holidays)]
 
@@ -112,6 +123,7 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
                                    macro_events, unlock_events)
 
     return {
+        "remaining_from": remaining_from,
         "macro_events": macro_events,
         "macro_unplaced_count": unplaced,
         "holidays": holidays,
@@ -160,7 +172,12 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
                                           assets["unlock_analyses"], assets["findings"])
     # Discord gets the calendar and, only when useful, a short contextual note.
     digest = build_digest(week, assets["macro_events"], assets["unlock_events"],
-                          assets["macro_analyses"], assets["unlock_analyses"], availability)
+                          assets["macro_analyses"], assets["unlock_analyses"], availability,
+                          remaining_day=assets["remaining_from"].date().isoformat() if assets.get("remaining_from") else None)
+    if assets.get("remaining_from"):
+        cutoff_text = assets["remaining_from"].strftime("%d %b %Y %H:%M WIB")
+        digest[0] = digest[0].replace("\n", f"\n**Remaining events from {cutoff_text}** · earlier events not included.\n", 1)
+        schedule_md = f"Remaining events from {cutoff_text}; earlier events not included.\n\n" + schedule_md
     if any(event.provenance.source_name == "biquote economic calendar" for event in assets["macro_events"]):
         digest[0] += "\n\nMacro data: biquote · coverage may be incomplete."
     if assets.get("macro_unplaced_count"):
@@ -198,6 +215,7 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
                                     "note": partial_unlocks.note, "as_of": partial_unlocks.as_of,
                                     "source": "Data: AlphaGrowth (alphagrowth.io)"}
     manifest["holiday_coverage"] = holiday_coverage
+    manifest["remaining_from_wib"] = wib_iso(assets["remaining_from"]) if assets.get("remaining_from") else None
     manifest["dataset_availability"] = availability
     for holiday in holiday_events:
         manifest["records"].append({
@@ -213,6 +231,7 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     manifest["source_count"] = len(manifest["sources"])
     normalized = {
         "week": week.label,
+        "remaining_from_wib": wib_iso(assets["remaining_from"]) if assets.get("remaining_from") else None,
         "dataset_availability": availability,
         "alphagrowth_partial": {"attempted": partial_unlocks.attempted, "ok": partial_unlocks.ok,
                                  "note": partial_unlocks.note, "as_of": partial_unlocks.as_of,
@@ -243,7 +262,8 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     if image_available:
         render_week(week, assets["macro_events"], assets["unlock_events"], png_path,
                     cfg=cfg, generated_note=generated_note, outlook=assets["outlook"],
-                    partial_events=partial_unlocks.events if partial_image else None)
+                    partial_events=partial_unlocks.events if partial_image else None,
+                    remaining_from=assets.get("remaining_from"))
 
     schedule_path.write_text(schedule_md, encoding="utf-8")
     analysis_path.write_text(analysis_md, encoding="utf-8")
@@ -300,6 +320,7 @@ def completion_report(cfg: Config, week, assets: dict, outputs: dict,
 
     lines += [
         "",
+        f"Image available     : {outputs['image_available']}",
         f"Discord publishing  : {publish_result['status']}",
         f"Discord transport   : {discord_status['transport']} "
         f"(bot_token={discord_status['bot_token_configured']}, "
@@ -388,6 +409,8 @@ def main(argv: list[str] | None = None) -> int:
         epilog=__doc__)
     parser.add_argument("--week", default="next",
                         help="'next' (default), 'current', or YYYY-MM-DD (any day in the target week)")
+    parser.add_argument("--remaining", action="store_true",
+                        help="show only upcoming events in the current week")
     parser.add_argument("--dry-run", action="store_true",
                         help="validate and analyse without writing files")
     parser.add_argument("--refresh-data", action="store_true",
@@ -428,11 +451,15 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         _fail(str(exc))
 
+    if args.remaining and (args.week != "current" or args.offline or args.show or args.dry_run):
+        _fail("--remaining requires --week current and live data; use a non-publishing run to preview.")
+    remaining_from = now_wib() if args.remaining else None
     _log(f"reporting week {week.label} ({week.display_title})")
 
     try:
         assets = build_assets_for_week(cfg, week, refresh=args.refresh_data,
-                                      offline=args.offline or args.show or args.dry_run)
+                                      offline=args.offline or args.show or args.dry_run,
+                                      remaining_from=remaining_from)
     except Exception as exc:  # noqa: BLE001
         if args.verbose if hasattr(args, "verbose") else False:
             traceback.print_exc()
@@ -454,6 +481,8 @@ def main(argv: list[str] | None = None) -> int:
         # Preview modes must never send a message, even if --publish is present.
         publish_result = {"status": "skipped",
                           "detail": "--dry-run or --show given, so nothing was sent to Discord"}
+    elif args.publish and args.remaining and not outputs["image_available"]:
+        publish_result = {"status": "blocked", "detail": "Remaining-week sources unavailable; nothing was sent"}
     elif args.publish and hard_errors:
         # Refuse to publish a calendar that failed validation rather than posting
         # numbers we already know are inconsistent.

@@ -173,7 +173,8 @@ def _bullet(stamp: str, name: str, body: str) -> str:
 def build_schedule_message(week: Week,
                            macro_events: Sequence[MacroEvent],
                            unlock_events: Sequence[UnlockEvent],
-                           availability: dict[str, bool] | None = None) -> str:
+                           availability: dict[str, bool] | None = None,
+                           remaining_day: str | None = None) -> str:
     by_day_macro: dict[str, list[MacroEvent]] = {}
     for ev in macro_events:
         by_day_macro.setdefault(ev.date_wib, []).append(ev)
@@ -182,6 +183,8 @@ def build_schedule_message(week: Week,
         by_day_unlock.setdefault(un.unlock_date_wib, []).append(un)
 
     holidays, coverage = collect_us_holidays(week)
+    if remaining_day:
+        holidays = [h for h in holidays if h.date_wib >= remaining_day]
     lines = _schedule_header(week, len(unlock_events), len(macro_events))
     availability = availability or {"macro": True, "unlocks": True}
     if not all(availability.values()):
@@ -262,8 +265,9 @@ def build_digest(week: Week,
                  unlock_events: Sequence[UnlockEvent],
                  macro_analyses: Sequence[MacroAnalysis],
                  unlock_analyses: Sequence[UnlockAnalysis],
-                 availability: dict[str, bool] | None = None) -> list[str]:
+                 availability: dict[str, bool] | None = None,
+                 remaining_day: str | None = None) -> list[str]:
     """The calendar followed by optional, data-driven notes."""
-    schedule = build_schedule_message(week, macro_events, unlock_events, availability)
+    schedule = build_schedule_message(week, macro_events, unlock_events, availability, remaining_day)
     notes = build_weekly_notes(macro_events, unlock_events)
     return [schedule, notes] if notes else [schedule]
