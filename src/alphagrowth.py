@@ -121,8 +121,13 @@ def fetch_unlock_feed(cfg: Config, week_label: str, now: datetime | None = None,
     except ProviderError as exc:
         note = f'HTTP {exc.status}' if exc.category == 'http' and isinstance(exc.status, int) else 'network or invalid response'
         return UnlockFeed(True, False, f'AlphaGrowth unavailable ({note}).')
-    except (ValueError, KeyError, TypeError, OverflowError, OSError):
-        return UnlockFeed(True, False, 'AlphaGrowth returned stale, incomplete, or inconsistent data.')
+    except (ValueError, KeyError, TypeError, OverflowError, OSError) as exc:
+        safe = {'response shape', 'pagination', 'pagination changed or exceeded limit', 'source',
+                'stale source', 'incomplete page', 'event identity', 'stale schedule',
+                'unknown allocation type', 'mixed event type', 'invalid number', 'negative value',
+                'missing cliff amount', 'missing rate change', 'missing recipient'}
+        reason = str(exc) if isinstance(exc, ValueError) and str(exc) in safe else 'invalid field'
+        return UnlockFeed(True, False, f'AlphaGrowth returned stale, incomplete, or inconsistent data ({reason}).')
     return UnlockFeed(True, False, 'AlphaGrowth pagination exceeded the safety limit.')
 
 
