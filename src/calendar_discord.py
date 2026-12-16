@@ -28,7 +28,7 @@ def _size(pct, usd) -> str:
 
 def build_compact_calendar(week, highlights, availability, *, image_available: bool,
                            macro_renderable: bool, macro_unplaced: int = 0,
-                           remaining_from=None) -> str:
+                           remaining_from=None, metadata_in_image: bool = False) -> str:
     """One dated bullet per event; no guessed values, dates or ticker symbols."""
     month = week.month_name.split()[0].capitalize()
     lines = [f'**{month}: WEEK #{week.week_of_month} CRYPTO CALENDAR**', '']
@@ -71,30 +71,33 @@ def build_compact_calendar(week, highlights, availability, *, image_available: b
                        f'{dt.day} {dt:%b} — {_safe(ev["token"])} Token Unlock · {dt:%H:%M} WIB · '
                        f'{_size(ev["pct_circulating"], ev["value_usd"])} · Impact: {tier}{recipient}'))
     events.sort(key=lambda e: (e[0], e[1], e[2]))
-    lines.extend(f'• {line}' for _, _, line in events)
+    lines.extend(f'## • {line}' for _, _, line in events)
     if not events:
         lines.append('No selected highlights to display.')
-    lines += ['', 'Selected highlights · times in WIB.']
-    if remaining_from:
-        lines.append(f'Remaining from {remaining_from:%d %b %Y %H:%M} WIB; earlier events not included.')
-    if not availability.get('macro'):
-        if macro_renderable and macro_unplaced:
-            lines.append(f'Macro coverage partial · {macro_unplaced} event(s) omitted: time/date uncertain.')
-        else:
-            lines.append('Macro data unavailable.')
-    elif any(e.provenance.source_name == 'biquote economic calendar' for e in highlights.macro):
-        lines.append('Macro data: biquote · coverage may be incomplete.')
-    feed: UnlockFeed = highlights.partial
-    if not availability.get('unlocks'):
-        if feed.ok:
-            updated = f' · updated {to_wib(feed.as_of):%d %b %Y %H:%M} WIB' if feed.as_of else ''
-            lines.append(f'Unlocks: partial tracked projects · Data: AlphaGrowth (alphagrowth.io){updated}.')
-            if feed.omitted_mixed:
-                lines.append(f'{feed.omitted_mixed} mixed-type event(s) omitted; values cannot be separated safely.')
-        else:
-            lines.append('Unlock data unavailable.' + (f' {_safe(feed.note)}' if feed.attempted and feed.note else ''))
-    if 'not fully covered' in holiday_coverage:
-        lines.append(holiday_coverage)
-    if not image_available:
-        lines.append('Calendar image withheld: required source data unavailable.')
+    # Keep the text clean when the attachment carries the coverage and source
+    # information. If no image will be sent, retain the essential context here.
+    if not metadata_in_image:
+        lines += ['', 'Selected highlights · times in WIB.']
+        if remaining_from:
+            lines.append(f'Remaining from {remaining_from:%d %b %Y %H:%M} WIB; earlier events not included.')
+        if not availability.get('macro'):
+            if macro_renderable and macro_unplaced:
+                lines.append(f'Macro coverage partial · {macro_unplaced} event(s) omitted: time/date uncertain.')
+            else:
+                lines.append('Macro data unavailable.')
+        elif any(e.provenance.source_name == 'biquote economic calendar' for e in highlights.macro):
+            lines.append('Macro data: biquote · coverage may be incomplete.')
+        feed: UnlockFeed = highlights.partial
+        if not availability.get('unlocks'):
+            if feed.ok:
+                updated = f' · updated {to_wib(feed.as_of):%d %b %Y %H:%M} WIB' if feed.as_of else ''
+                lines.append(f'Unlocks: partial tracked projects · Data: AlphaGrowth (alphagrowth.io){updated}.')
+                if feed.omitted_mixed:
+                    lines.append(f'{feed.omitted_mixed} mixed-type event(s) omitted; values cannot be separated safely.')
+            else:
+                lines.append('Unlock data unavailable.' + (f' {_safe(feed.note)}' if feed.attempted and feed.note else ''))
+        if 'not fully covered' in holiday_coverage:
+            lines.append(holiday_coverage)
+        if not image_available:
+            lines.append('Calendar image withheld: required source data unavailable.')
     return '\n'.join(lines)
