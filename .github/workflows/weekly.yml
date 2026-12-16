@@ -72,6 +72,6 @@ jobs:
           result=${PIPESTATUS[0]}
           set -e
           if [ "$result" -ne 0 ]; then
-            python -c 'from pathlib import Path; lines=Path("/tmp/calendar-run.log").read_text().splitlines(); keys=("reporting week", "data unavailable:", "Macro events", "Token unlock events", "Data origins", "unlocks=", "Image available", "Discord publishing", "AlphaGrowth partial"); selected=[line for i,line in enumerate(lines) if any(k in line for k in keys) or (i and "Discord transport" in lines[i-1])]; text="\n".join(selected)[:10000].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error title=Calendar run incomplete::" + text)'
+            python -c 'from pathlib import Path; lines=Path("/tmp/calendar-run.log").read_text().splitlines(); keys=("reporting week", "data unavailable:", "Macro events", "Token unlock events", "Data origins", "unlocks=", "Calendar highlights", "Image available", "Discord publishing", "AlphaGrowth partial"); selected=[line for i,line in enumerate(lines) if any(k in line for k in keys) or (i and "Discord transport" in lines[i-1])]; text="\n".join(selected)[:10000].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error title=Calendar run incomplete::" + text)'
           fi
           exit "$result"
