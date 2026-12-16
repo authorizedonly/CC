@@ -355,3 +355,49 @@ def test_remaining_publish_fails_closed_if_feed_unavailable(tmp_path, monkeypatc
     monkeypatch.setattr(run_calendar, 'fetch_unlock_feed', lambda *a, **kw: ag.UnlockFeed(True, False, 'Unavailable'))
     monkeypatch.setattr(run_calendar.DiscordPublisher, 'publish', lambda *a, **kw: (_ for _ in ()).throw(AssertionError('must not publish')))
     assert run_calendar.main(['--week', 'current', '--remaining', '--publish', '--quiet']) == 1
+
+
+def test_mixed_type_row_omitted_not_misclassified(monkeypatch):
+    mixed = item(token='Mixed', allocations=[{'recipient': 'Team', 'unlock_type': 'cliff'},
+                                              {'recipient': 'Other', 'unlock_type': 'linear_start'}])
+    feed = fetch(monkeypatch, page([item(), mixed]))
+    assert feed.ok and feed.omitted_mixed == 1
+    assert [event['token'] for event in feed.events] == ['Delysium']
+    assert '1 mixed-type event(s) omitted' in ag.format_unlock_feed(feed)
+    assert 'Mixed**' not in ag.format_unlock_feed(feed)
+
+
+def test_partial_macro_and_mixed_unlock_image_discloses_omissions(tmp_path, monkeypatch):
+    import run_calendar
+    from src.calendar_renderer import CalendarRenderer
+    from src.providers import FetchResult
+    from src.timezone_handler import resolve_week
+    from tests.test_biquote import row
+    cfg = Config({'paths': {'data': str(tmp_path / 'data'), 'outputs': str(tmp_path / 'out')},
+                  'providers': {'alphagrowth_partial': True}})
+    exact = row(time='2026-12-10T05:18:12Z')
+    uncertain = row(time='2026-12-10T05:18:12Z')
+    uncertain.update(id='other', timeMode='tentative')
+    monkeypatch.setattr(run_calendar, 'resolve_dataset', lambda c, k, *a, **kw:
+                        FetchResult({'biquote_events': [exact, uncertain]}, 'http:biquote') if k == 'macro'
+                        else FetchResult({'unlocks': []}, 'unavailable', available=False))
+    mixed = item(token='Mixed', allocations=[{'recipient': 'Team', 'unlock_type': 'cliff'},
+                                              {'recipient': 'Other', 'unlock_type': 'linear_start'}])
+    feed = fetch(monkeypatch, page([item(), mixed]))
+    monkeypatch.setattr(run_calendar, 'fetch_unlock_feed', lambda *a: feed)
+    labels = []
+    original = CalendarRenderer._txt
+    def capture(self, draw, xy, text, *args, **kwargs):
+        labels.append(text)
+        return original(self, draw, xy, text, *args, **kwargs)
+    monkeypatch.setattr(CalendarRenderer, '_txt', capture)
+    week = resolve_week('2026-12-08')
+    assets = run_calendar.build_assets_for_week(cfg, week)
+    out = run_calendar.write_outputs(cfg, week, assets)
+    assert not assets['availability']['macro'] and assets['macro_renderable']
+    assert out['png'].is_file() and out['image_available']
+    assert '1 relevant macro event(s) omitted' in out['digest'][0]
+    assert any('1 mixed-type event(s) omitted' in m for m in out['digest'])
+    assert any('1 macro event(s) omitted' in line and '1 mixed-type unlock event(s) omitted' in line for line in labels)
+    assert out['manifest']['alphagrowth_partial']['omitted_mixed'] == 1
+    assert 'Outlook withheld' in out['outlook']

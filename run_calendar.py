@@ -90,6 +90,7 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
     # A malformed source is unavailable, not a verified empty week. Keep the
     # other dataset independently useful and never publish partial rows.
     unplaced = 0
+    macro_renderable = macro_res.available
     try:
         macro_events: list[MacroEvent] = collect_macro_events(macro_res, week)
         unplaced = biquote_unplaced_count(macro_res)
@@ -99,6 +100,7 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
     except (ValueError, TypeError, KeyError, OverflowError, AttributeError):
         macro_events = []
         macro_res.available = False
+        macro_renderable = False
         macro_res.note = "Provider data could not be normalized."
     try:
         unlock_events: list[UnlockEvent] = collect_unlocks(unlock_res, week)
@@ -126,6 +128,7 @@ def build_assets_for_week(cfg: Config, week, refresh: bool = False,
         "remaining_from": remaining_from,
         "macro_events": macro_events,
         "macro_unplaced_count": unplaced,
+        "macro_renderable": macro_renderable,
         "holidays": holidays,
         "holiday_coverage": holiday_coverage,
         "availability": {"macro": macro_res.available, "unlocks": unlock_res.available},
@@ -160,9 +163,11 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     availability = assets.get("availability", {"macro": True, "unlocks": True})
     complete = all(availability.get(k, False) for k in ("macro", "unlocks"))
     partial_unlocks = assets.get("alphagrowth", UnlockFeed())
-    partial_image = (availability.get("macro", False) and not availability.get("unlocks", False)
+    partial_image = (assets.get("macro_renderable", availability.get("macro", False)) and not availability.get("unlocks", False)
                      and partial_unlocks.attempted and partial_unlocks.ok)
-    image_available = complete or partial_image
+    macro_partial_image = (assets.get("macro_renderable", False) and not availability.get("macro", False)
+                           and availability.get("unlocks", False))
+    image_available = complete or partial_image or macro_partial_image
     schedule_md = build_schedule_markdown(week, assets["macro_events"], assets["unlock_events"],
                                           availability=availability)
     # Coloured variant for Discord only; the .md file stays escape-free.
@@ -183,10 +188,14 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     if assets.get("macro_unplaced_count"):
         digest[0] += (f"\n{assets['macro_unplaced_count']} relevant macro event(s) omitted: "
                       "source timing is not precise enough to confirm a WIB date.")
-    if partial_image:
+    if partial_image or macro_partial_image:
         digest[0] = digest[0].replace(
             "Calendar image withheld until both sources are available.",
-            "Calendar image: tracked projects only; unlock coverage is partial.")
+            "Calendar image uses available events; coverage is partial.")
+        if assets.get("macro_unplaced_count"):
+            digest[0] = digest[0].replace("macro unavailable", "macro partial")
+        if partial_image:
+            digest[0] += "\nCalendar image: tracked projects only; unlock coverage is partial."
     partial_text = format_unlock_feed(partial_unlocks)
     if partial_text:
         digest.extend(format_unlock_feed_messages(
@@ -213,6 +222,7 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     holiday_events, holiday_coverage = collect_us_holidays(week)
     manifest["alphagrowth_partial"] = {"attempted": partial_unlocks.attempted, "ok": partial_unlocks.ok,
                                     "note": partial_unlocks.note, "as_of": partial_unlocks.as_of,
+                                    "omitted_mixed": partial_unlocks.omitted_mixed,
                                     "source": "Data: AlphaGrowth (alphagrowth.io)"}
     manifest["holiday_coverage"] = holiday_coverage
     manifest["remaining_from_wib"] = wib_iso(assets["remaining_from"]) if assets.get("remaining_from") else None
@@ -235,6 +245,7 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
         "dataset_availability": availability,
         "alphagrowth_partial": {"attempted": partial_unlocks.attempted, "ok": partial_unlocks.ok,
                                  "note": partial_unlocks.note, "as_of": partial_unlocks.as_of,
+                                 "omitted_mixed": partial_unlocks.omitted_mixed,
                                  "events": partial_unlocks.events, "source": "Data: AlphaGrowth (alphagrowth.io)"},
         "coinmarketcal_mentions": {"attempted": mentions.attempted, "ok": mentions.ok,
                                    "note": mentions.note, "events": mentions.events},
@@ -263,7 +274,9 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
         render_week(week, assets["macro_events"], assets["unlock_events"], png_path,
                     cfg=cfg, generated_note=generated_note, outlook=assets["outlook"],
                     partial_events=partial_unlocks.events if partial_image else None,
-                    remaining_from=assets.get("remaining_from"))
+                    remaining_from=assets.get("remaining_from"),
+                    macro_unplaced=assets.get("macro_unplaced_count", 0),
+                    unlock_omitted=partial_unlocks.omitted_mixed if partial_image else 0)
 
     schedule_path.write_text(schedule_md, encoding="utf-8")
     analysis_path.write_text(analysis_md, encoding="utf-8")

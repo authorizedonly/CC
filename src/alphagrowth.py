@@ -30,6 +30,7 @@ class UnlockFeed:
     note: str = ''
     events: list[dict] = field(default_factory=list)
     as_of: str | None = None
+    omitted_mixed: int = 0
 
 
 def _number(value, *, nonnegative=True):
@@ -57,6 +58,7 @@ def fetch_unlock_feed(cfg: Config, week_label: str, now: datetime | None = None,
     rows = []
     expected_total = expected_pages = None
     source_as_of = None
+    omitted_mixed = 0
     try:
         for page in range(1, MAX_PAGES + 1):
             url = API + '?' + urlencode({'days': days, 'page': page, 'sort_by': 'date'})
@@ -95,7 +97,10 @@ def fetch_unlock_feed(cfg: Config, week_label: str, now: datetime | None = None,
                     raise ValueError('unknown allocation type')
                 kinds = {a['unlock_type'] for a in allocations}
                 if 'cliff' in kinds and len(kinds) > 1:
-                    raise ValueError('mixed event type')
+                    # The aggregate values cannot be safely assigned to either
+                    # component. Exclude this one row, never mislabel it.
+                    omitted_mixed += 1
+                    continue
                 amount = _number(row.get('tokens'))
                 pct = _number(row.get('pct_of_circulating'))
                 value = _number(row.get('value_usd'))
@@ -117,7 +122,7 @@ def fetch_unlock_feed(cfg: Config, week_label: str, now: datetime | None = None,
                              'recipients': recipients, 'gecko_id': row.get('gecko_id'), 'schedule_as_of': row['schedule_as_of'],
                              'price_as_of': price_as_of})
             if page >= max(pages, 1):
-                return UnlockFeed(True, True, 'Partial coverage: AlphaGrowth tracked schedules; not all market unlocks.', rows, source_as_of)
+                return UnlockFeed(True, True, 'Partial coverage: AlphaGrowth tracked schedules; not all market unlocks.', rows, source_as_of, omitted_mixed)
     except ProviderError as exc:
         note = f'HTTP {exc.status}' if exc.category == 'http' and isinstance(exc.status, int) else 'network or invalid response'
         return UnlockFeed(True, False, f'AlphaGrowth unavailable ({note}).')
@@ -149,6 +154,8 @@ def _feed_parts(feed: UnlockFeed) -> tuple[str, list[tuple[str, list[str]]]]:
     header = ["**TOKEN UNLOCKS · TRACKED SCHEDULES**",
               "Partial coverage · source-reported WIB times · project names, not tickers.",
               "Data: AlphaGrowth (alphagrowth.io) · schedules may change."]
+    if feed.omitted_mixed:
+        header.append(f"{feed.omitted_mixed} mixed-type event(s) omitted; aggregate values cannot be separated safely.")
     if not feed.ok:
         header.append(f"• {feed.note}")
         return "\n".join(header), []
