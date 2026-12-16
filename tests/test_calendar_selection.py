@@ -93,3 +93,5 @@ def test_discord_highlights_keep_impact_labels_and_full_local_schedule(tmp_path,
     assert 'Consumer Confidence' not in text
     assert any(e.event_name == 'Consumer Confidence' for e in assets['macro_events'])
     assert 'Small' in out['schedule'] and 'Selected highlights' in text
+    assert out['manifest']['calendar_highlights']['macro_count'] == 1
+    assert out['manifest']['calendar_highlights']['unlock_count'] == 1

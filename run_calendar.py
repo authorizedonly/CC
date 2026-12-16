@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from src.alphagrowth import (UnlockFeed, fetch_unlock_feed, format_unlock_feed,
                              format_unlock_feed_messages)
 from src.featured_calendar import render_featured
-from src.calendar_selection import select_highlights
+from src.calendar_selection import select_highlights, MIN_CIRCULATING_PCT, MIN_UNLOCK_USD
 from src.config import Config
 from src.coinmarketcal import EventSearch, fetch_unlock_mentions, format_mentions
 from src.discord_publisher import DiscordPublisher
@@ -229,6 +229,14 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
                                     "note": partial_unlocks.note, "as_of": partial_unlocks.as_of,
                                     "omitted_mixed": partial_unlocks.omitted_mixed,
                                     "source": "Data: AlphaGrowth (alphagrowth.io)"}
+    highlights_info = {
+        "policy": "US headline releases, medium/high impact; cliff unlocks at or above either threshold",
+        "min_circulating_pct": MIN_CIRCULATING_PCT,
+        "min_usd": MIN_UNLOCK_USD,
+        "macro_count": len(highlights.macro),
+        "unlock_count": len(highlights.unlocks) + len(highlights.partial.events),
+    }
+    manifest["calendar_highlights"] = highlights_info
     manifest["holiday_coverage"] = holiday_coverage
     manifest["remaining_from_wib"] = wib_iso(assets["remaining_from"]) if assets.get("remaining_from") else None
     manifest["dataset_availability"] = availability
@@ -248,6 +256,7 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
         "week": week.label,
         "remaining_from_wib": wib_iso(assets["remaining_from"]) if assets.get("remaining_from") else None,
         "dataset_availability": availability,
+        "calendar_highlights": highlights_info,
         "alphagrowth_partial": {"attempted": partial_unlocks.attempted, "ok": partial_unlocks.ok,
                                  "note": partial_unlocks.note, "as_of": partial_unlocks.as_of,
                                  "omitted_mixed": partial_unlocks.omitted_mixed,
@@ -338,6 +347,8 @@ def completion_report(cfg: Config, week, assets: dict, outputs: dict,
 
     lines += [
         "",
+        f"Calendar highlights : {outputs['manifest']['calendar_highlights']['macro_count']} macro, "
+        f"{outputs['manifest']['calendar_highlights']['unlock_count']} unlock(s)",
         f"Image available     : {outputs['image_available']}",
         f"Discord publishing  : {publish_result['status']}",
         f"Discord transport   : {discord_status['transport']} "
