@@ -46,7 +46,7 @@ def test_unavailable_one_source_keeps_other_without_fake_image(tmp_path, monkeyp
     assets = run_calendar.build_assets_for_week(cfg, WEEK, offline=True)
     outputs = run_calendar.write_outputs(cfg, WEEK, assets)
     assert assets["availability"] == {"macro": True, "unlocks": False}
-    assert "unlocks unavailable · 0 macro" in outputs["digest"][0]
+    assert "Unlock data unavailable" in outputs["digest"][0]
     assert outputs["png"] is None and outputs["paths"]["png"] is None
     assert outputs["manifest"]["dataset_availability"] == assets["availability"]
     assert "Outlook withheld" in outputs["outlook"]
@@ -103,7 +103,7 @@ def test_incomplete_publish_sends_warning_without_png_and_fails_job(tmp_path, mo
     monkeypatch.setattr(dp, "_post_multipart", lambda *a, **k: pytest.fail("misleading image sent"))
     code = run_calendar.main(["--week", "2026-12-01", "--offline", "--publish", "--quiet"])
     assert code == 1
-    assert len(sent) == 1 and "unlocks unavailable · macro unavailable" in sent[0]
+    assert len(sent) == 1 and "Unlock data unavailable" in sent[0] and "Macro data unavailable" in sent[0]
     assert "0 unlocks" not in sent[0]
 
 
@@ -136,7 +136,7 @@ def test_unavailable_unlocks_does_not_discard_real_macro_event(tmp_path, monkeyp
     assets = run_calendar.build_assets_for_week(cfg, WEEK, offline=True)
     output = run_calendar.write_outputs(cfg, WEEK, assets, dry_run=True)
     message = output["digest"][0]
-    assert "1 macro" in message and "unlocks unavailable" in message
+    assert "Unlock data unavailable" in message
     assert "CPI" in message and "20:30" in message
     assert not output["image_available"]
 

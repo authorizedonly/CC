@@ -35,16 +35,17 @@ Two commands, no credentials, no network:
 | Command | What it gives you |
 |---|---|
 | `run_calendar.py --show` | Every message the bot would send, printed in full with its byte size, ending in `OK` or `FAIL` against the limit. |
-| `tools/make_previews.py --all` | Calendar and optional notes previews plus local report previews and an index at `outputs/preview/PREVIEW.md`. |
+| `tools/make_previews.py --all` | Calendar message previews plus local report previews and an index at `outputs/preview/PREVIEW.md`. |
 
-Discord receives the calendar text, optional weekly notes, then the calendar PNG
-as the final message without a caption. The detailed schedule, analysis and
+Discord receives a date-first bullet list of selected macro and unlock events,
+then the calendar PNG as the final message without a caption. Uncertain
+CoinMarketCal matches, if any, remain a separately labelled list. The detailed schedule, analysis and
 outlook stay local. Text previews use the same chunking as the publisher.
 
 ```
 outputs/preview/
   discord_digest_<week>_1.png          calendar message
-  discord_digest_<week>_2.png          optional weekly notes
+  discord_digest_<week>_2.png          optional additional source results
   discord_preview_schedule_<week>_N.png local schedule card, page N
   discord_preview_analysis_<week>_N.png analysis, page N
   discord_preview_outlook_<week>_N.png  outlook, page N
@@ -61,7 +62,7 @@ outputs/preview/
 | `--offline` | Never touch the network; use the cache or verified snapshot only. |
 | `--preview` | Generate files, then print schedule + analysis + outlook. |
 | `--show` | Print every Discord message in full, with its serialised size. Exits without sending. |
-| `--publish` | Send the calendar, optional notes, then the PNG to Discord. Requires `discord.auto_post = true` **and** credentials in the environment. |
+| `--publish` | Send the calendar, optional source results, then the PNG to Discord. Requires `discord.auto_post = true` **and** credentials in the environment. |
 | `--status` | Print provider/Discord status as JSON and exit. |
 | `--config PATH` | Use an alternative `config.json`. |
 
@@ -267,10 +268,10 @@ Then set `"auto_post": true` in `config/config.json` and run `--publish`.
   skipped with an explicit message.
 * Error strings pass through `_scrub()`, which redacts webhook URLs, `token=`
   query values, `Authorization` headers and `Bot` tokens before logging.
-* Long calendar and notes are split without dropping events, under the configured
+* Long calendar and source results are split without dropping events, under the configured
   Discord payload limit.
 
-**Message order:** calendar → weekly notes (when useful) → calendar PNG without
+**Message order:** calendar → optional source results → calendar PNG without
 a caption. Set `discord.post_image` to `false` to omit the image. Fundamental
 analysis and weekly outlook remain local; legacy `post_analysis` and
 `post_outlook` settings do not send them.
@@ -354,7 +355,7 @@ Coverage highlights — these are the failure modes that actually bite:
 ## Discord
 
 See [DISCORD_SETUP.md](DISCORD_SETUP.md) for webhook/bot setup, the exact
-message layout, and why the schedule is split on day boundaries.
+message layout and Discord payload splitting.
 
 ### US holidays
 
@@ -378,11 +379,11 @@ source and snapshot date separately from macro releases.
 ### Partial AlphaGrowth unlock feed
 
 When full unlock data is unavailable, the scheduled job also requests the free,
-keyless AlphaGrowth unlock API. It presents a separate **partial tracked-schedule**
-section, never a complete market calendar. The output keeps AlphaGrowth's source
+keyless AlphaGrowth unlock API. Its selected unlocks appear alongside macro
+releases in the calendar; coverage is explicitly partial, never a complete market calendar. The output keeps AlphaGrowth's source
 attribution, displays provider project names rather than unverified tickers, and
-keeps cliff events distinct from linear vesting-rate changes. Discord groups selected events by
-WIB day, keeps each event readable, and repeats the day when a message splits. Missing or stale USD prices
+keeps cliff events distinct from linear vesting-rate changes. Discord uses one
+date-first bullet per selected event and chronological WIB order. Missing or stale USD prices
 are not shown as zero. Impact tiers use the provider's circulating-supply share;
 without that share, impact is not computable. Times are source-reported WIB, not
 independently verified. Incomplete, stale, or inconsistent API pages fail closed.

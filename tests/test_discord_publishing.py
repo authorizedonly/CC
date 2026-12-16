@@ -396,7 +396,7 @@ def test_real_digest_publisher_and_show_use_same_chunks(tmp_path, monkeypatch, c
                                            digest=outputs["digest"])
     expected = [c for msg in outputs["digest"] for c in chunk_analysis_for_discord(msg, 1900)]
     assert result.ok and sent == expected
-    assert len(sent) == 2 and "WEEKLY NOTES" in sent[1]
+    assert len(sent) == 1 and "CRYPTO CALENDAR" in sent[0]
     assert "FUNDAMENTAL ANALYSIS" not in "\n".join(sent)
     assert "WEEKLY MARKET OUTLOOK" not in "\n".join(sent)
     run_calendar.print_discord_payload(outputs, cfg)
@@ -423,7 +423,7 @@ def test_show_and_dry_run_never_publish_or_show_local_reports(monkeypatch, capsy
                               "--publish", "--quiet"])
     output = capsys.readouterr().out
     assert code == 0
-    assert "WEEKLY NOTES" in output and "CRYPTO CALENDAR" in output
+    assert "WEEKLY NOTES" not in output and "CRYPTO CALENDAR" in output
     assert "FUNDAMENTAL ANALYSIS" not in output
     assert "WEEKLY MARKET OUTLOOK" not in output
 

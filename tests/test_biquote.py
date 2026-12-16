@@ -67,8 +67,8 @@ def test_unknown_time_is_not_falsely_placed_or_lost_as_complete(tmp_path, monkey
     assert not assets['availability']['macro'] and len(assets['macro_events']) == 1
     assert 'WIB date cannot be confirmed' in assets['origins']['macro']
     result = run_calendar.write_outputs(cfg(tmp_path), WEEK, assets, dry_run=True)
-    assert 'macro unavailable' in result['digest'][0] and 'Interest Rate Decision' in result['digest'][0]
-    assert '1 relevant macro event(s) omitted' in result['digest'][0]
+    assert 'Macro coverage partial' in result['digest'][0] and 'Interest Rate Decision' in result['digest'][0]
+    assert '1 event(s) omitted' in result['digest'][0]
     assert not result['image_available']
 
 
