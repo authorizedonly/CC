@@ -116,7 +116,7 @@ def _schedule_header(week: Week, unlocks: int, macros: int) -> list[str]:
     ]
 
 
-def _unlock_row(group: dict) -> tuple[str, str, str]:
+def _unlock_row(group: dict, show_impact: bool = False) -> tuple[str, str, str]:
     """``TBA  MON  unlock  $236.82M · 144.65% of float · 14.5x vol`` as columns.
 
     The word ``unlock`` replaces the ``[ULK]`` tag and the globe emoji: the tag
@@ -131,10 +131,15 @@ def _unlock_row(group: dict) -> tuple[str, str, str]:
     mark = " !" if _tier(group) == "Extreme" else ""
     body = (f"unlock {_fmt_usd(group['usd'])} · {_fmt_pct(group['pct'])} of float"
             f"{mult_s}{mark}")
+    if show_impact:
+        from .tone import unlock_impact
+        tier, _ = unlock_impact(group['pct'], group['usd'] or None,
+                                group['parts'][0].daily_volume_usd, None)
+        body += f" · Impact: {tier}"
     return group["time"], group["token"], body
 
 
-def _macro_row(ev: MacroEvent) -> tuple[str, str, str]:
+def _macro_row(ev: MacroEvent, show_impact: bool = False) -> tuple[str, str, str]:
     """``20:30  US Core PCE  no est · prev 3.1%`` as columns.
 
     The country code is folded into the release name rather than printed as a
@@ -155,6 +160,8 @@ def _macro_row(ev: MacroEvent) -> tuple[str, str, str]:
         body = f"no est · prev {ev.previous or '—'}"
     else:
         body = f"est {ev.forecast} · prev {ev.previous or '—'}"
+    if show_impact:
+        body += f" · Impact: {ev.importance.title()}"
     return stamp, name, body
 
 
@@ -174,7 +181,8 @@ def build_schedule_message(week: Week,
                            macro_events: Sequence[MacroEvent],
                            unlock_events: Sequence[UnlockEvent],
                            availability: dict[str, bool] | None = None,
-                           remaining_day: str | None = None) -> str:
+                           remaining_day: str | None = None,
+                           show_impact: bool = False) -> str:
     by_day_macro: dict[str, list[MacroEvent]] = {}
     for ev in macro_events:
         by_day_macro.setdefault(ev.date_wib, []).append(ev)
@@ -214,9 +222,9 @@ def build_schedule_message(week: Week,
             date_label = date.fromisoformat(holiday.market_date).strftime("%d %b")
             lines.append(f"• {holiday.label}: {holiday.name} · US date {date_label}")
         for g in merge_twin_tranches(unlocks):
-            lines.append(_bullet(*_unlock_row(g)))
+            lines.append(_bullet(*_unlock_row(g, show_impact)))
         for ev in macros:
-            lines.append(_bullet(*_macro_row(ev)))
+            lines.append(_bullet(*_macro_row(ev, show_impact)))
 
     lines.append("")
     if holidays:
@@ -266,8 +274,9 @@ def build_digest(week: Week,
                  macro_analyses: Sequence[MacroAnalysis],
                  unlock_analyses: Sequence[UnlockAnalysis],
                  availability: dict[str, bool] | None = None,
-                 remaining_day: str | None = None) -> list[str]:
+                 remaining_day: str | None = None,
+                 show_impact: bool = False) -> list[str]:
     """The calendar followed by optional, data-driven notes."""
-    schedule = build_schedule_message(week, macro_events, unlock_events, availability, remaining_day)
+    schedule = build_schedule_message(week, macro_events, unlock_events, availability, remaining_day, show_impact)
     notes = build_weekly_notes(macro_events, unlock_events)
     return [schedule, notes] if notes else [schedule]

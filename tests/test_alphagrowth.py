@@ -90,7 +90,7 @@ def test_partial_results_make_labelled_image(tmp_path, monkeypatch):
                   'providers': {'alphagrowth_partial': True}})
     monkeypatch.setattr(run_calendar, 'resolve_dataset', lambda c, k, *a, **kw:
                         FetchResult({'events': []}, 'test') if k == 'macro' else FetchResult({'unlocks': []}, 'unavailable', available=False))
-    partial = fetch(monkeypatch, page([item()]))
+    partial = fetch(monkeypatch, page([item(pct_of_circulating=1.32)]))
     monkeypatch.setattr(run_calendar, 'fetch_unlock_feed', lambda *a: partial)
     week = resolve_week('2026-12-08')
     assets = run_calendar.build_assets_for_week(cfg, week)
@@ -133,7 +133,7 @@ def test_partial_png_is_labelled_and_displays_real_cards(tmp_path, monkeypatch):
                         FetchResult({'events': []}, 'test') if k == 'macro' else FetchResult({'unlocks': []}, 'unavailable', available=False))
     linear = item(token='Solana', tokens=None, pct_of_circulating=None, value_usd=None,
                   weekly_rate_change=-4300, allocations=[{'recipient': 'Staking', 'unlock_type': 'linear_rate_change'}])
-    feed = fetch(monkeypatch, page([item(), linear]))
+    feed = fetch(monkeypatch, page([item(pct_of_circulating=1.32), linear]))
     monkeypatch.setattr(run_calendar, 'fetch_unlock_feed', lambda *a: feed)
     texts, cards = [], []
     text, row = CalendarRenderer._txt, CalendarRenderer._row
@@ -149,9 +149,11 @@ def test_partial_png_is_labelled_and_displays_real_cards(tmp_path, monkeypatch):
     assets = run_calendar.build_assets_for_week(cfg, week)
     out = run_calendar.write_outputs(cfg, week, assets)
     assert out['png'].exists() and out['image_available']
-    assert any('PARTIAL' in t and 'AlphaGrowth' in t for t in texts)
-    assert any(c.title == 'Delysium' and c.values == 'Cliff $74,656.00' for c in cards)
-    assert any(c.title == 'Solana' and 'rate change' in c.detail and c.values == 'Linear -4,300.00 tokens/wk' for c in cards)
+    assert any('partial' in t.lower() and 'AlphaGrowth' in t for t in texts)
+    assert any('Delysium' in t for t in texts)
+    assert any('1.32% circ.' in t and 'Impact:' in t for t in texts)
+    assert not any('Solana' in t for t in texts)
+    assert 'Solana' in out['schedule']
     assert not out['manifest']['dataset_availability']['unlocks']
     assert 'Outlook withheld' in out['outlook']
 
@@ -191,7 +193,7 @@ def test_partial_publish_sends_uncaptioned_png_last_and_keeps_incomplete_exit(tm
     monkeypatch.setenv('TEST_ALPHA_WEBHOOK', 'https://discord.com/api/webhooks/1/test')
     monkeypatch.setattr(run_calendar, 'resolve_dataset', lambda c, k, *a, **kw:
                         FetchResult({'events': []}, 'test') if k == 'macro' else FetchResult({'unlocks': []}, 'unavailable', available=False))
-    feed = fetch(monkeypatch, page([item(token=f'Project {i}') for i in range(30)]))
+    feed = fetch(monkeypatch, page([item(token=f'Project {i}', pct_of_circulating=1.32) for i in range(30)]))
     monkeypatch.setattr(run_calendar, 'fetch_unlock_feed', lambda *a: feed)
     monkeypatch.setattr(run_calendar, 'fetch_unlock_mentions', lambda *a: EventSearch())
     sent = []
@@ -336,7 +338,7 @@ def test_remaining_run_filters_past_events_and_labels_discord_and_png(tmp_path, 
     assert out['png'].is_file() and out['image_available']
     assert 'Remaining events from 09 Dec 2026 19:00 WIB' in out['digest'][0]
     assert 'earlier events not included' in out['digest'][0]
-    assert any('Remaining events from 09 Dec 2026 19:00 WIB' in label for label in labels)
+    assert any('Remaining from 09 Dec 2026 19:00 WIB' in label for label in labels)
     assert any('Earlier events not included' in label for label in labels)
     assert out['manifest']['remaining_from_wib'].startswith('2026-12-09T19:00')
 

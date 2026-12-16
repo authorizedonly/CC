@@ -381,7 +381,7 @@ When full unlock data is unavailable, the scheduled job also requests the free,
 keyless AlphaGrowth unlock API. It presents a separate **partial tracked-schedule**
 section, never a complete market calendar. The output keeps AlphaGrowth's source
 attribution, displays provider project names rather than unverified tickers, and
-distinguishes cliffs from linear vesting-rate changes. Discord groups events by
+keeps cliff events distinct from linear vesting-rate changes. Discord groups selected events by
 WIB day, keeps each event readable, and repeats the day when a message splits. Missing or stale USD prices
 are not shown as zero. Impact tiers use the provider's circulating-supply share;
 without that share, impact is not computable. Times are source-reported WIB, not
@@ -391,7 +391,7 @@ shown in both the text and image.
 
 This feed does not change complete-data availability. When macro data and this
 feed succeed, a labelled partial PNG is sent last; its cards use project names,
-show cliff events and linear rate changes separately, and mark overflow. It is
+show selected cliffs, and mark overflow. Linear rate changes remain in the full local report. It is
 not a complete market calendar. The full outlook remains withheld. If either
 source fails, the image is withheld. Even when a partial image is sent, the job
 exits nonzero because complete unlock data remains unavailable; the manifest
@@ -402,3 +402,20 @@ the cutoff is labelled in WIB and elapsed unlocks are not reconstructed. This
 manual mode will not post if the required sources fail. An optional `image_only`
 manual input sends just the uncaptioned image without repeating the text. Scheduled
 runs still use the next complete week. For the CLI use `--week current --remaining`.
+
+
+### Calendar highlights policy
+
+The sample calendars inspire an editorial selection, not a verified list of
+market-wide events or a known selection algorithm. Discord and the PNG highlight
+medium/high-impact US headline releases (CPI, PPI, PCE, retail sales, employment,
+GDP and Fed rate decisions) and cliff unlocks whose reported circulating share
+is at least 1% or whose available USD mark is at least $10 million. These are
+explicit editorial thresholds, not trading signals or a market-cap ranking.
+The highlight view excludes linear rate changes, smaller or unquantified unlocks,
+and other releases. The full available normalized events, schedule and analysis
+remain local, including the filtered-out entries. Coverage and omitted-source
+labels remain visible; an empty highlight day does not mean no events occurred.
+The source data does not provide verified logos or tickers for every project, so
+the calendar uses provider project names and does not invent logos. On dense
+days, the image directs readers to the Discord text for remaining highlights.

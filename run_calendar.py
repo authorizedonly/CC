@@ -25,7 +25,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from src.alphagrowth import (UnlockFeed, fetch_unlock_feed, format_unlock_feed,
                              format_unlock_feed_messages)
-from src.calendar_renderer import render_week
+from src.featured_calendar import render_featured
+from src.calendar_selection import select_highlights
 from src.config import Config
 from src.coinmarketcal import EventSearch, fetch_unlock_mentions, format_mentions
 from src.discord_publisher import DiscordPublisher
@@ -168,6 +169,7 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     macro_partial_image = (assets.get("macro_renderable", False) and not availability.get("macro", False)
                            and availability.get("unlocks", False))
     image_available = complete or partial_image or macro_partial_image
+    highlights = select_highlights(assets["macro_events"], assets["unlock_events"], partial_unlocks)
     schedule_md = build_schedule_markdown(week, assets["macro_events"], assets["unlock_events"],
                                           availability=availability)
     # Coloured variant for Discord only; the .md file stays escape-free.
@@ -176,9 +178,12 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     analysis_md = build_analysis_markdown(week, assets["macro_analyses"],
                                           assets["unlock_analyses"], assets["findings"])
     # Discord gets the calendar and, only when useful, a short contextual note.
-    digest = build_digest(week, assets["macro_events"], assets["unlock_events"],
+    digest = build_digest(week, highlights.macro, highlights.unlocks,
                           assets["macro_analyses"], assets["unlock_analyses"], availability,
-                          remaining_day=assets["remaining_from"].date().isoformat() if assets.get("remaining_from") else None)
+                          remaining_day=assets["remaining_from"].date().isoformat() if assets.get("remaining_from") else None,
+                          show_impact=True)
+    digest[0] += ("\n\nSelected highlights · US headline releases and tracked cliff unlocks "
+                  "≥1% of circulating supply or ≥$10M. Full available data remains local.")
     if assets.get("remaining_from"):
         cutoff_text = assets["remaining_from"].strftime("%d %b %Y %H:%M WIB")
         digest[0] = digest[0].replace("\n", f"\n**Remaining events from {cutoff_text}** · earlier events not included.\n", 1)
@@ -199,7 +204,7 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
     partial_text = format_unlock_feed(partial_unlocks)
     if partial_text:
         digest.extend(format_unlock_feed_messages(
-            partial_unlocks, int(cfg.get("discord.max_message_chars", 1900))))
+            highlights.partial, int(cfg.get("discord.max_message_chars", 1900)), highlights=True))
         schedule_md += "\n\n" + partial_text + "\n"
     mentions = assets.get("coinmarketcal", EventSearch())
     mentions_text = format_mentions(mentions)
@@ -271,9 +276,9 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
                 "paths": {}}
 
     if image_available:
-        render_week(week, assets["macro_events"], assets["unlock_events"], png_path,
-                    cfg=cfg, generated_note=generated_note, outlook=assets["outlook"],
-                    partial_events=partial_unlocks.events if partial_image else None,
+        render_featured(week, highlights.macro, highlights.unlocks, png_path,
+                    cfg=cfg,
+                    partial_events=highlights.partial.events if partial_image else None,
                     remaining_from=assets.get("remaining_from"),
                     macro_unplaced=assets.get("macro_unplaced_count", 0),
                     unlock_omitted=partial_unlocks.omitted_mixed if partial_image else 0)

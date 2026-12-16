@@ -150,7 +150,7 @@ def _display_number(value: float, *, signed: bool = False) -> str:
     return text.rstrip("0").rstrip(".")
 
 
-def _feed_parts(feed: UnlockFeed) -> tuple[str, list[tuple[str, list[str]]]]:
+def _feed_parts(feed: UnlockFeed, *, highlights: bool = False) -> tuple[str, list[tuple[str, list[str]]]]:
     header = ["**TOKEN UNLOCKS · TRACKED SCHEDULES**",
               "Partial coverage · source-reported WIB times · project names, not tickers.",
               "Data: AlphaGrowth (alphagrowth.io) · schedules may change."]
@@ -160,7 +160,8 @@ def _feed_parts(feed: UnlockFeed) -> tuple[str, list[tuple[str, list[str]]]]:
         header.append(f"• {feed.note}")
         return "\n".join(header), []
     if not feed.events:
-        header.append("• No tracked events returned; this does not establish that there are no unlocks.")
+        header.append("• No tracked unlocks met the highlight criteria." if highlights else
+                      "• No tracked events returned; this does not establish that there are no unlocks.")
         return "\n".join(header), []
     header.append(f"Schedules updated {to_utc(feed.as_of):%d %b %Y %H:%M} UTC · USD marks may be up to 2 days old.")
     days = []
@@ -194,13 +195,13 @@ def format_unlock_feed(feed: UnlockFeed) -> str:
     return "\n\n".join([header, *("\n".join([day, *rows]) for day, rows in days)])
 
 
-def format_unlock_feed_messages(feed: UnlockFeed, limit: int = 1900) -> list[str]:
+def format_unlock_feed_messages(feed: UnlockFeed, limit: int = 1900, *, highlights: bool = False) -> list[str]:
     """Pack complete event rows and repeat the date when a day spans messages."""
     if not feed.attempted:
         return []
     from .text_report import discord_payload_size
 
-    header, days = _feed_parts(feed)
+    header, days = _feed_parts(feed, highlights=highlights)
     messages, current = [], header
     budget = limit - 128
     for day, rows in days:
