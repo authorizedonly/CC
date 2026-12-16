@@ -181,7 +181,8 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
         week, highlights, availability, image_available=image_available,
         macro_renderable=assets.get("macro_renderable", availability.get("macro", False)),
         macro_unplaced=assets.get("macro_unplaced_count", 0),
-        remaining_from=assets.get("remaining_from"))]
+        remaining_from=assets.get("remaining_from"),
+        metadata_in_image=image_available and bool(cfg.get("discord.post_image", True)))]
     if assets.get("remaining_from"):
         cutoff_text = assets["remaining_from"].strftime("%d %b %Y %H:%M WIB")
         schedule_md = f"Remaining events from {cutoff_text}; earlier events not included.\n\n" + schedule_md
@@ -275,7 +276,11 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
                     partial_events=highlights.partial.events if partial_image else None,
                     remaining_from=assets.get("remaining_from"),
                     macro_unplaced=assets.get("macro_unplaced_count", 0),
-                    unlock_omitted=partial_unlocks.omitted_mixed if partial_image else 0)
+                    unlock_omitted=partial_unlocks.omitted_mixed if partial_image else 0,
+                    partial_as_of=partial_unlocks.as_of if partial_image else None,
+                    macro_partial=not availability.get("macro", False),
+                    macro_biquote=any(e.provenance.source_name == "biquote economic calendar"
+                                      for e in assets["macro_events"]))
 
     schedule_path.write_text(schedule_md, encoding="utf-8")
     analysis_path.write_text(analysis_md, encoding="utf-8")

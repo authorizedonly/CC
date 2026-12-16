@@ -96,9 +96,9 @@ def test_partial_results_make_labelled_image(tmp_path, monkeypatch):
     assets = run_calendar.build_assets_for_week(cfg, week)
     out = run_calendar.write_outputs(cfg, week, assets, dry_run=True)
     assert not assets['availability']['unlocks'] and out['image_available']
-    assert 'Unlocks: partial tracked projects' in out['digest'][0]
+    assert 'Unlocks: partial tracked projects' not in out['digest'][0]
     assert 'Outlook withheld' in out['outlook']
-    assert any('Delysium' in x and 'partial tracked projects' in x for x in out['digest'])
+    assert any('## • 10 Dec — Delysium' in x for x in out['digest'])
 
 
 def test_partial_feed_publishes_in_chunks_with_no_image(tmp_path, monkeypatch):
@@ -206,7 +206,7 @@ def test_partial_publish_sends_uncaptioned_png_last_and_keeps_incomplete_exit(tm
     assert sent[-1][2].startswith(b'\x89PNG')
     assert all(message[0] == 'text' for message in sent[:-1])
     all_text = '\n'.join(message[1] for message in sent[:-1])
-    assert 'Unlocks: partial tracked projects' in all_text
+    assert 'Unlocks: partial tracked projects' not in all_text
     assert 'image withheld' not in all_text
     assert all(f'Project {i}' in all_text for i in range(30))
 
@@ -336,8 +336,8 @@ def test_remaining_run_filters_past_events_and_labels_discord_and_png(tmp_path, 
     out = run_calendar.write_outputs(cfg, week, assets)
     assert len(assets['macro_events']) == 1 and assets['macro_events'][0].event_name == 'Later CPI'
     assert out['png'].is_file() and out['image_available']
-    assert 'Remaining from 09 Dec 2026 19:00 WIB' in out['digest'][0]
-    assert 'earlier events not included' in out['digest'][0]
+    assert 'Remaining from 09 Dec 2026 19:00 WIB' not in out['digest'][0]
+    assert 'earlier events not included' not in out['digest'][0]
     assert any('Remaining from 09 Dec 2026 19:00 WIB' in label for label in labels)
     assert any('Earlier events not included' in label for label in labels)
     assert out['manifest']['remaining_from_wib'].startswith('2026-12-09T19:00')
@@ -398,8 +398,10 @@ def test_partial_macro_and_mixed_unlock_image_discloses_omissions(tmp_path, monk
     out = run_calendar.write_outputs(cfg, week, assets)
     assert not assets['availability']['macro'] and assets['macro_renderable']
     assert out['png'].is_file() and out['image_available']
-    assert '1 event(s) omitted' in out['digest'][0]
-    assert any('1 mixed-type event(s) omitted' in m for m in out['digest'])
+    assert 'event(s) omitted' not in out['digest'][0]
     assert any('1 macro event(s) omitted' in line and '1 mixed-type unlock event(s) omitted' in line for line in labels)
+    assert any('Macro coverage partial' in line for line in labels)
+    assert any('Data: AlphaGrowth (alphagrowth.io)' in line and 'tracked projects only' in line for line in labels)
+    assert any('AlphaGrowth updated 30 Nov 2026 12:20 WIB' in line for line in labels)
     assert out['manifest']['alphagrowth_partial']['omitted_mixed'] == 1
     assert 'Outlook withheld' in out['outlook']

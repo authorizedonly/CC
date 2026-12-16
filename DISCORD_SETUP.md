@@ -45,12 +45,13 @@ posts, even with `--publish`.
 
 ## What lands in the channel
 
-1. A chronological list of selected highlights: `• 10 Dec — Event · time WIB · Impact`.
+1. A chronological list of larger Discord headings: `## • 10 Dec — Event · time WIB · Impact`.
 2. A separately labelled CoinMarketCal list if there are possible matches or a search failure. Its source-displayed dates are not converted to WIB.
 3. The calendar PNG, without a caption, when required source data is available.
 
-Source attribution, partial coverage, missing data, and any omitted uncertain
-events remain explicit. Detailed schedule and analysis stay local. An empty
+Source attribution, partial coverage and omitted uncertain events appear on the
+calendar image. When no image is sent, essential source and coverage notices
+remain in the text. Detailed schedule and analysis stay local. An empty
 highlight list does not imply no events.
 
 ## Message splitting

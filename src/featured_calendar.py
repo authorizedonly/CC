@@ -9,7 +9,8 @@ from .tone import unlock_impact
 
 
 def render_featured(week, macro, unlocks, out_path: Path, *, cfg=None, partial_events=None,
-                    remaining_from=None, macro_unplaced=0, unlock_omitted=0):
+                    remaining_from=None, macro_unplaced=0, unlock_omitted=0,
+                    partial_as_of=None, macro_partial=False, macro_biquote=False):
     w = int(cfg.get('render.width', 2800)) if cfg else 2800
     h = int(cfg.get('render.height', 2100)) if cfg else 2100
     r = CalendarRenderer(width=w, height=h)
@@ -27,6 +28,14 @@ def render_featured(week, macro, unlocks, out_path: Path, *, cfg=None, partial_e
     if partial_events is not None:
         r._txt(d, (m, y), 'Unlock coverage partial · tracked projects only · Data: AlphaGrowth (alphagrowth.io) · USD marks up to 2 days old',
                21, 'regular', COL_TEXT_MUTED)
+        y += 30
+        if partial_as_of:
+            r._txt(d, (m, y), f'AlphaGrowth updated {to_wib(partial_as_of):%d %b %Y %H:%M} WIB',
+                   21, 'regular', COL_TEXT_MUTED)
+            y += 30
+    if macro_partial or macro_biquote:
+        macro_note = 'Macro coverage partial' if macro_partial else 'Macro data: biquote · coverage may be incomplete'
+        r._txt(d, (m, y), macro_note, 21, 'regular', COL_TEXT_MUTED)
         y += 30
     if remaining_from:
         r._txt(d, (m, y), f'Remaining from {remaining_from:%d %b %Y %H:%M} WIB · earlier events not included',
