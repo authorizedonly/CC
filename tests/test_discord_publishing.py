@@ -484,3 +484,24 @@ def test_show_lists_image_last_and_respects_image_switch(tmp_path, capsys):
     assert "without a caption" in shown
     run_calendar.print_discord_payload(outputs, _cfg(tmp_path, post_image=False))
     assert "image · PNG attachment" not in capsys.readouterr().out
+
+
+def test_image_only_sends_one_uncaptioned_attachment(tmp_path, monkeypatch):
+    import src.discord_publisher as dp
+    from src.config import Config
+    image = tmp_path / 'calendar.png'
+    image.write_bytes(b'png data')
+    cfg = Config({'discord': {'webhook_url_env': 'TEST_IMAGE_ONLY_WEBHOOK',
+                              'post_digest': True, 'post_image': True,
+                              'inter_message_delay_seconds': 0}})
+    monkeypatch.setenv('TEST_IMAGE_ONLY_WEBHOOK', 'https://discord.com/api/webhooks/1/test')
+    monkeypatch.setattr(dp, '_post', lambda *a, **kw: pytest.fail('text should not be sent'))
+    sent = []
+    monkeypatch.setattr(dp, '_post_multipart', lambda url, fields, path, headers:
+                        (sent.append((fields, path)), (200, {}))[1])
+    publisher = dp.DiscordPublisher(cfg)
+    result = publisher.publish(image, '', '', '', enabled=True, image_only=True)
+    assert result.ok and result.image_uploaded and result.messages_sent == 1
+    assert sent == [({'content': ''}, image)]
+    result = publisher.publish(None, '', '', '', enabled=True, image_only=True, include_image=False)
+    assert not result.ok and not result.attempted and len(sent) == 1

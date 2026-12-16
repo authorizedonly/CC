@@ -399,5 +399,6 @@ records the same incomplete status.
 An Actions manual run can set `publish` to false to test without posting. Set
 `remaining_current_week` to true for a current-week view of upcoming events only;
 the cutoff is labelled in WIB and elapsed unlocks are not reconstructed. This
-manual mode will not post if the required sources fail. Scheduled runs still use
-the next complete week. For the CLI use `--week current --remaining`.
+manual mode will not post if the required sources fail. An optional `image_only`
+manual input sends just the uncaptioned image without repeating the text. Scheduled
+runs still use the next complete week. For the CLI use `--week current --remaining`.

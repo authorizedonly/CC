@@ -185,7 +185,8 @@ class DiscordPublisher:
                 enabled: bool,
                 schedule_ansi: Optional[str] = None,
                 digest: Optional[Sequence[str]] = None,
-                include_image: bool = True) -> PublishResult:
+                include_image: bool = True,
+                image_only: bool = False) -> PublishResult:
         if not enabled:
             return PublishResult(attempted=False, ok=True,
                                  skipped_reason="Publishing disabled (--publish not passed or auto_post=false)")
@@ -199,11 +200,14 @@ class DiscordPublisher:
                     "(or MAINFRAME_DISCORD_WEBHOOK) in the environment, and set discord.auto_post=true.")
             )
 
-        if not digest or not digest[0].strip():
+        if not image_only and (not digest or not digest[0].strip()):
             return PublishResult(attempted=False, ok=False,
                                  skipped_reason="Discord calendar payload is missing")
 
         post_image = bool(self.cfg.get("discord.post_image", True)) and include_image
+        if image_only and not post_image:
+            return PublishResult(attempted=False, ok=False,
+                                 skipped_reason="Image posting disabled or unavailable; nothing was sent")
         if post_image and (not image_path or not image_path.is_file()):
             return PublishResult(attempted=False, ok=False,
                                  skipped_reason="Calendar image is missing; nothing was sent")
@@ -212,7 +216,7 @@ class DiscordPublisher:
         try:
             # Text first; the PNG is a separate, uncaptioned attachment last.
             # Full analysis and outlook remain local even with legacy settings.
-            for message in digest:
+            for message in ([] if image_only else digest):
                 for chunk in chunk_analysis_for_discord(message, self.max_chars):
                     self._send_text(chunk)
                     result.messages_sent += 1

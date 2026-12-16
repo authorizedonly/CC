@@ -422,6 +422,8 @@ def main(argv: list[str] | None = None) -> int:
         epilog=__doc__)
     parser.add_argument("--week", default="next",
                         help="'next' (default), 'current', or YYYY-MM-DD (any day in the target week)")
+    parser.add_argument("--image-only", action="store_true",
+                        help="send only the generated PNG; requires --publish")
     parser.add_argument("--remaining", action="store_true",
                         help="show only upcoming events in the current week")
     parser.add_argument("--dry-run", action="store_true",
@@ -464,6 +466,8 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         _fail(str(exc))
 
+    if args.image_only and (not args.publish or args.show or args.dry_run):
+        _fail("--image-only requires --publish, without preview modes.")
     if args.remaining and (args.week != "current" or args.offline or args.show or args.dry_run):
         _fail("--remaining requires --week current and live data; use a non-publishing run to preview.")
     remaining_from = now_wib() if args.remaining else None
@@ -508,7 +512,8 @@ def main(argv: list[str] | None = None) -> int:
                                 enabled=enabled,
                                 schedule_ansi=outputs.get("schedule_ansi"),
                                 digest=outputs.get("digest"),
-                                include_image=outputs["image_available"])
+                                include_image=outputs["image_available"],
+                                image_only=args.image_only)
         if not enabled:
             publish_result = {"status": "skipped",
                               "detail": "discord.auto_post is false in config/config.json"}
