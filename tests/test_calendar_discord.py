@@ -21,7 +21,7 @@ def test_single_chronological_list_combines_macros_and_tracked_unlocks(monkeypat
     selected = select_highlights(macro, [], feed)
     text = build_compact_calendar(WEEK, selected, {'macro': True, 'unlocks': False},
                                   image_available=True, macro_renderable=True)
-    assert text.startswith('**December: WEEK #2 CRYPTO CALENDAR**\n\n## • 9 Dec — CPI m/m · 03:00 WIB')
+    assert text.startswith('**December: WEEK #2 CRYPTO CALENDAR**\n\n### • 9 Dec — CPI m/m · 03:00 WIB')
     assert text.index('9 Dec — CPI') < text.index('10 Dec — Alpha Token Unlock') < text.index('11 Dec — Core PPI')
     assert '12:18 WIB · 1.5% circ. · Impact: Low' in text
     assert 'Data: AlphaGrowth (alphagrowth.io)' in text and 'partial tracked projects' in text
@@ -77,7 +77,7 @@ def test_larger_discord_headings_hide_explanations_when_image_carries_them(monke
                                   image_available=True, metadata_in_image=True,
                                   macro_renderable=True, macro_unplaced=1,
                                   remaining_from=datetime(2026, 12, 9, 19, tzinfo=wib()))
-    assert '\n## • 10 Dec — Example Token Unlock' in text
+    assert '\n### • 10 Dec — Example Token Unlock' in text
     assert all(s not in text for s in ('Remaining from', 'Macro coverage partial',
                                         'Data: AlphaGrowth', 'mixed-type event(s) omitted'))
 
@@ -90,7 +90,7 @@ def test_no_image_retains_coverage_source_and_remaining_context(monkeypatch):
                                   image_available=True, metadata_in_image=False,
                                   macro_renderable=True, macro_unplaced=1,
                                   remaining_from=datetime(2026, 12, 9, 19, tzinfo=wib()))
-    assert '## • 10 Dec — Example' in text
+    assert '### • 10 Dec — Example' in text
     assert all(s in text for s in ('Remaining from', 'Macro coverage partial',
                                     'Data: AlphaGrowth', 'mixed-type event(s) omitted'))
 
@@ -102,7 +102,7 @@ def test_heading_chunks_stay_valid_and_under_discord_limit(monkeypatch):
                                   image_available=True, metadata_in_image=True, macro_renderable=True)
     chunks = chunk_analysis_for_discord(text, 1900)
     assert len(chunks) > 1 and all(discord_payload_size(chunk) <= 1900 for chunk in chunks)
-    assert sum(line.startswith('## • ') for chunk in chunks for line in chunk.splitlines()) == 45
+    assert sum(line.startswith('### • ') for chunk in chunks for line in chunk.splitlines()) == 45
     assert all('Data: AlphaGrowth' not in chunk for chunk in chunks)
 
 
@@ -122,4 +122,4 @@ def test_image_disabled_in_config_keeps_source_context_in_discord(tmp_path, monk
     assert result['image_available']
     assert 'Data: AlphaGrowth (alphagrowth.io)' in result['digest'][0]
     assert 'partial tracked projects' in result['digest'][0]
-    assert '## • 10 Dec — Example' in result['digest'][0]
+    assert '### • 10 Dec — Example' in result['digest'][0]

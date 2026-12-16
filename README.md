@@ -37,7 +37,7 @@ Two commands, no credentials, no network:
 | `run_calendar.py --show` | Every message the bot would send, printed in full with its byte size, ending in `OK` or `FAIL` against the limit. |
 | `tools/make_previews.py --all` | Calendar message previews plus local report previews and an index at `outputs/preview/PREVIEW.md`. |
 
-Discord receives larger date-first event headings for selected macro and unlock
+Discord receives medium-sized date-first event headings for selected macro and unlock
 events, then the calendar PNG as the final message without a caption. Coverage
 and attribution are shown on the image; if no image is sent, essential coverage
 and source notices stay in the text. Uncertain

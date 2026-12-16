@@ -98,7 +98,7 @@ def test_partial_results_make_labelled_image(tmp_path, monkeypatch):
     assert not assets['availability']['unlocks'] and out['image_available']
     assert 'Unlocks: partial tracked projects' not in out['digest'][0]
     assert 'Outlook withheld' in out['outlook']
-    assert any('## • 10 Dec — Delysium' in x for x in out['digest'])
+    assert any('### • 10 Dec — Delysium' in x for x in out['digest'])
 
 
 def test_partial_feed_publishes_in_chunks_with_no_image(tmp_path, monkeypatch):

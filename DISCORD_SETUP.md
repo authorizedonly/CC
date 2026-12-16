@@ -45,7 +45,7 @@ posts, even with `--publish`.
 
 ## What lands in the channel
 
-1. A chronological list of larger Discord headings: `## • 10 Dec — Event · time WIB · Impact`.
+1. A chronological list of medium-sized Discord headings: `### • 10 Dec — Event · time WIB · Impact`.
 2. A separately labelled CoinMarketCal list if there are possible matches or a search failure. Its source-displayed dates are not converted to WIB.
 3. The calendar PNG, without a caption, when required source data is available.
 
