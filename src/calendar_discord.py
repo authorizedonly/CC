@@ -71,7 +71,7 @@ def build_compact_calendar(week, highlights, availability, *, image_available: b
                        f'{dt.day} {dt:%b} — {_safe(ev["token"])} Token Unlock · {dt:%H:%M} WIB · '
                        f'{_size(ev["pct_circulating"], ev["value_usd"])} · Impact: {tier}{recipient}'))
     events.sort(key=lambda e: (e[0], e[1], e[2]))
-    lines.extend(f'## • {line}' for _, _, line in events)
+    lines.extend(f'### • {line}' for _, _, line in events)
     if not events:
         lines.append('No selected highlights to display.')
     # Keep the text clean when the attachment carries the coverage and source
