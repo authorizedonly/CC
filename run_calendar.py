@@ -23,10 +23,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from src.alphagrowth import (UnlockFeed, fetch_unlock_feed, format_unlock_feed,
-                             format_unlock_feed_messages)
+from src.alphagrowth import UnlockFeed, fetch_unlock_feed, format_unlock_feed
 from src.featured_calendar import render_featured
 from src.calendar_selection import select_highlights, MIN_CIRCULATING_PCT, MIN_UNLOCK_USD
+from src.calendar_discord import build_compact_calendar
 from src.config import Config
 from src.coinmarketcal import EventSearch, fetch_unlock_mentions, format_mentions
 from src.discord_publisher import DiscordPublisher
@@ -44,7 +44,6 @@ from src.source_validation import (
     validate_events,
     write_json,
 )
-from src.digest import build_digest
 from src.market_holidays import collect_us_holidays, is_duplicate_holiday_release
 from src.text_report import (
     build_analysis_markdown,
@@ -177,40 +176,26 @@ def write_outputs(cfg: Config, week, assets: dict, dry_run: bool = False) -> dic
                                         availability=availability)
     analysis_md = build_analysis_markdown(week, assets["macro_analyses"],
                                           assets["unlock_analyses"], assets["findings"])
-    # Discord gets the calendar and, only when useful, a short contextual note.
-    digest = build_digest(week, highlights.macro, highlights.unlocks,
-                          assets["macro_analyses"], assets["unlock_analyses"], availability,
-                          remaining_day=assets["remaining_from"].date().isoformat() if assets.get("remaining_from") else None,
-                          show_impact=True)
-    digest[0] += ("\n\nSelected highlights · US headline releases and tracked cliff unlocks "
-                  "≥1% of circulating supply or ≥$10M. Full available data remains local.")
+    # The public calendar is a single chronological list; detailed data stays local.
+    digest = [build_compact_calendar(
+        week, highlights, availability, image_available=image_available,
+        macro_renderable=assets.get("macro_renderable", availability.get("macro", False)),
+        macro_unplaced=assets.get("macro_unplaced_count", 0),
+        remaining_from=assets.get("remaining_from"))]
     if assets.get("remaining_from"):
         cutoff_text = assets["remaining_from"].strftime("%d %b %Y %H:%M WIB")
-        digest[0] = digest[0].replace("\n", f"\n**Remaining events from {cutoff_text}** · earlier events not included.\n", 1)
         schedule_md = f"Remaining events from {cutoff_text}; earlier events not included.\n\n" + schedule_md
-    if any(event.provenance.source_name == "biquote economic calendar" for event in assets["macro_events"]):
-        digest[0] += "\n\nMacro data: biquote · coverage may be incomplete."
-    if assets.get("macro_unplaced_count"):
-        digest[0] += (f"\n{assets['macro_unplaced_count']} relevant macro event(s) omitted: "
-                      "source timing is not precise enough to confirm a WIB date.")
-    if partial_image or macro_partial_image:
-        digest[0] = digest[0].replace(
-            "Calendar image withheld until both sources are available.",
-            "Calendar image uses available events; coverage is partial.")
-        if assets.get("macro_unplaced_count"):
-            digest[0] = digest[0].replace("macro unavailable", "macro partial")
-        if partial_image:
-            digest[0] += "\nCalendar image: tracked projects only; unlock coverage is partial."
     partial_text = format_unlock_feed(partial_unlocks)
     if partial_text:
-        digest.extend(format_unlock_feed_messages(
-            highlights.partial, int(cfg.get("discord.max_message_chars", 1900)), highlights=True))
         schedule_md += "\n\n" + partial_text + "\n"
     mentions = assets.get("coinmarketcal", EventSearch())
     mentions_text = format_mentions(mentions)
     if mentions_text:
-        digest.append(mentions_text)
         schedule_md += "\n\n" + mentions_text + "\n"
+        # Search results have source-displayed dates, not verified WIB dates,
+        # so they cannot be merged into the dated list.
+        if not mentions.ok or mentions.events:
+            digest.append(mentions_text)
     outlook_md = assets["outlook"].to_markdown(week_display(week))
 
     if not complete:

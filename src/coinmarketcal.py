@@ -102,14 +102,11 @@ def format_mentions(result: EventSearch) -> str:
     if not result.ok:
         lines.append(f"• Search unavailable: {result.note}")
     else:
-        last = None
+        lines.append("")
         for event in result.events:
             date = _plain(event["displayed_date"])
-            if date != last:
-                lines.extend(["", f"**{date}**"])
-                last = date
-            # Bracket-free link avoids event-title Markdown injection. Do not publish pingable mentions.
+            # Dates are source-displayed text, not converted or merged into WIB.
             symbols = ", ".join(_plain(symbol) for symbol in event.get("symbols", []))
             prefix = f"{symbols} · " if symbols else ""
-            lines.append(f"• {prefix}{_plain(event['title'])} — {event['url']}")
+            lines.append(f"• {date} — {prefix}{_plain(event['title'])} · {event['url']}")
     return "\n".join(lines)

@@ -45,47 +45,20 @@ posts, even with `--publish`.
 
 ## What lands in the channel
 
-| # | Message |
-|---|---|
-| 1 | Calendar PNG (attachment) |
-| 2 | `WEEKLY SCHEDULE (WIB)` header |
-| 3–11 | The schedule card, split on **day boundaries**, each message its own ```ansi block so colour and columns survive |
-| 7+ | Fundamental analysis, then the weekly outlook, split at paragraph boundaries |
+1. A chronological list of selected highlights: `• 10 Dec — Event · time WIB · Impact`.
+2. A separately labelled CoinMarketCal list if there are possible matches or a search failure. Its source-displayed dates are not converted to WIB.
+3. The calendar PNG, without a caption, when required source data is available.
 
-## Colour
+Source attribution, partial coverage, missing data, and any omitted uncertain
+events remain explicit. Detailed schedule and analysis stay local. An empty
+highlight list does not imply no events.
 
-The schedule is posted inside a ```ansi block, which is the only way Discord renders
-colour. The palette is deliberately small and semantic:
+## Message splitting
 
-| Colour | Meaning |
-|---|---|
-| cyan | `UNLOCK` — supply events |
-| magenta | `FED` — policy |
-| red | `INFL` — inflation |
-| yellow | `JOBS` — employment |
-| green | `GROWTH` — activity |
-| blue | `HOUSING` |
-| cyan (dim) | `SURVEY` |
-
-Token-unlock tiers use **one** hue only — bold red for `Extreme`, red for `High`,
-default for everything else. A second full red/yellow/green ramp would have
-collided with the category palette and made one hue mean two things.
-
-Disable it with `"use_ansi": false` in `config/config.json`; the plain card is
-posted instead. The `.md` files written to `outputs/` never contain escape bytes.
-
-## Why the splitting looks fussy
-
-Discord rejects any message over 2000 characters, and it counts the
-**serialised** payload. `·`, `—` and `≈` become `\u00b7` (6 bytes each), so a
-3,430-character card is ~6,600 bytes on the wire. Every size check in
-`discord_payload_size()` measures the escaped payload, not `len(text)`.
-
-The card is also a monospace table: splitting it anywhere except a day boundary
-shears the columns, and a message that inherits an open ```` ``` ```` fence
-without closing it renders as proportional text. Hence
-`split_schedule_for_discord()` — it closes every fence it opens (tests enforce
-this).
+Discord payloads are split without dropping event lines, within the configured
+limit. Each highlight retains its date even when the list spans several messages.
+No ANSI colours are needed for the public message; local `.md` files are free of
+escape bytes.
 
 ## Safety
 

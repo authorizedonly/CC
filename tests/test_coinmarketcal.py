@@ -85,4 +85,4 @@ def test_integration_does_not_mark_unlocks_available_or_publish_image(tmp_path, 
     assert out['image_available'] is False
     assert 'POSSIBLE UNLOCK EVENTS' in out['digest'][-1]
     assert 'unlock data unavailable' not in out['digest'][-1]
-    assert 'unlocks unavailable' in out['digest'][0]
+    assert 'Unlock data unavailable' in out['digest'][0]
