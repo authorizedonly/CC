@@ -15,6 +15,11 @@ on:
         type: boolean
         default: false
 
+      image_only:
+        description: "Send only the PNG (no duplicate text)"
+        type: boolean
+        default: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -53,12 +58,16 @@ jobs:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           COINMARKETCAL_API_KEY: ${{ secrets.COINMARKETCAL_API_KEY }}
           REMAINING_CURRENT: ${{ github.event_name == 'workflow_dispatch' && inputs.remaining_current_week == true }}
+          IMAGE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.image_only == true }}
           DIAGNOSTIC_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == false }}
         run: |
           set +e
           args=(--week next)
           if [ "$REMAINING_CURRENT" = "true" ]; then args=(--week current --remaining); fi
-          if [ "$DIAGNOSTIC_ONLY" != "true" ]; then args+=(--publish); fi
+          if [ "$DIAGNOSTIC_ONLY" != "true" ]; then
+            args+=(--publish)
+            if [ "$IMAGE_ONLY" = "true" ]; then args+=(--image-only); fi
+          fi
           python run_calendar.py "${args[@]}" 2>&1 | tee /tmp/calendar-run.log
           result=${PIPESTATUS[0]}
           set -e

@@ -446,7 +446,7 @@ class CalendarRenderer:
                holidays: Sequence[MarketHoliday] | None = None,
                summary_tiles: Sequence[tuple[str, str, str]] = (),
                partial_events: Sequence[dict] | None = None,
-               remaining_from=None) -> Path:
+               remaining_from=None, macro_unplaced=0, unlock_omitted=0) -> Path:
         """Four columns on row one; three days plus a summary panel on row two."""
         img = Image.new("RGB", (self.w, self.h), COL_BG)
         draw = ImageDraw.Draw(img)
@@ -460,6 +460,15 @@ class CalendarRenderer:
                       22, "semibold", COL_TEXT)
             top += 36
             holidays = [h for h in holidays if h.date_wib >= remaining_from.date().isoformat()]
+        notices = []
+        if macro_unplaced:
+            notices.append(f"{macro_unplaced} macro event(s) omitted: time/date uncertain")
+        if unlock_omitted:
+            notices.append(f"{unlock_omitted} mixed-type unlock event(s) omitted")
+        if notices:
+            self._txt(draw, (m, top), "Partial coverage · " + " · ".join(notices),
+                      22, "semibold", COL_TEXT)
+            top += 36
 
         by_day_macro: dict[str, list[MacroEvent]] = {}
         for ev in macro_events:
@@ -668,7 +677,8 @@ def build_summary_tiles(macro_events, unlock_events, outlook) -> list[tuple[str,
 
 def render_week(week: Week, macro_events, unlock_events, out_path: Path,
                 cfg=None, generated_note: str = "", outlook=None,
-                partial_events: Sequence[dict] | None = None, remaining_from=None) -> Path:
+                partial_events: Sequence[dict] | None = None, remaining_from=None,
+                macro_unplaced=0, unlock_omitted=0) -> Path:
     width = int(cfg.get("render.width", 2800)) if cfg else 2800
     height = int(cfg.get("render.height", 2100)) if cfg else 2100
     max_cards = int(cfg.get("render.max_cards_per_day", 8)) if cfg else 8
@@ -687,4 +697,5 @@ def render_week(week: Week, macro_events, unlock_events, out_path: Path,
     return renderer.render(week, macro_events, unlock_events, out_path,
                            generated_note=note,
                            holidays=collect_us_holidays(week)[0],
-                           summary_tiles=tiles, partial_events=partial_events, remaining_from=remaining_from)
+                           summary_tiles=tiles, partial_events=partial_events, remaining_from=remaining_from,
+                           macro_unplaced=macro_unplaced, unlock_omitted=unlock_omitted)

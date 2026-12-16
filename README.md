@@ -142,7 +142,8 @@ Resolution order per dataset:
    calendar](https://biquote.io/guides/economic-calendar-api.html), without an
    API key. Seven WIB-day windows are requested, checked for truncation, and
    relevant exact timestamps are converted to WIB. Relevant records with no
-   exact time remain unplaced, marking macro coverage incomplete. A successful
+   exact time remain unplaced, marking macro coverage incomplete; a partial
+   image can show the remaining exact events with the omissions labelled. A successful
    response is not a guarantee that the upstream calendar includes every event.
    Terms permit use in bots subject to upstream rights; the free service has no
    uptime guarantee. `providers.macro=finnhub` retains the optional Finnhub
@@ -385,6 +386,8 @@ WIB day, keeps each event readable, and repeats the day when a message splits. M
 are not shown as zero. Impact tiers use the provider's circulating-supply share;
 without that share, impact is not computable. Times are source-reported WIB, not
 independently verified. Incomplete, stale, or inconsistent API pages fail closed.
+A mixed cliff/linear aggregate is omitted rather than misclassified; its count is
+shown in both the text and image.
 
 This feed does not change complete-data availability. When macro data and this
 feed succeed, a labelled partial PNG is sent last; its cards use project names,
@@ -396,5 +399,6 @@ records the same incomplete status.
 An Actions manual run can set `publish` to false to test without posting. Set
 `remaining_current_week` to true for a current-week view of upcoming events only;
 the cutoff is labelled in WIB and elapsed unlocks are not reconstructed. This
-manual mode will not post if the required sources fail. Scheduled runs still use
-the next complete week. For the CLI use `--week current --remaining`.
+manual mode will not post if the required sources fail. An optional `image_only`
+manual input sends just the uncaptioned image without repeating the text. Scheduled
+runs still use the next complete week. For the CLI use `--week current --remaining`.
